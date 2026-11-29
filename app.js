@@ -1,6 +1,6 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, doc, onSnapshot, setDoc, getDoc, collection, updateDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, doc, onSnapshot, setDoc, getDoc, getDocs, collection, updateDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyApIW9dDX5_Udn39E0OvF5CCzUicT4dUtI',
@@ -89,6 +89,13 @@ async function startSubs(u) {
   subUns.push(onSnapshot(ref, (sn) => { sub = sn.exists() ? sn.data() : null; render(); }, () => {}));
   subUns.push(onSnapshot(collection(db, 'subs'), (sn) => { if (sn.metadata.fromCache) return; isAdm = true; allSubs = sn.docs.map((x) => ({ id: x.id, ...x.data() })); render(); }, () => { isAdm = false; allSubs = []; render(); }));
 }
+let admChk = 0;
+async function checkAdmin() {
+  if (!user || isAdm || Date.now() - admChk < 8000) return;
+  admChk = Date.now();
+  try { const sn = await getDocs(collection(db, 'subs')); if (sn.metadata.fromCache || isAdm) return; isAdm = true; allSubs = sn.docs.map((x) => ({ id: x.id, ...x.data() })); render(); } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkAdmin(); });
 async function save(next) {
   if (!access().ok) { toast(BLOCKMSG); return; }
   store = next; cacheLocal(); render();
@@ -386,6 +393,7 @@ function reportsView() {
 
 let confirmImp = false, setMsg = '', rcCat = 'bills';
 function settingsView() {
+  checkAdmin();
   const totalSaved = store.e.filter((x) => x.k === 'o' && x.c === 'save').reduce((s, x) => s + x.a, 0);
   const backup = JSON.stringify(store);
   shell(`${isAdm ? '<section><p class="eyebrow">للأدمن</p><h2>لوحة الإدارة</h2><a class="btn" href="#admin" style="display:block;text-align:center;text-decoration:none">افتح لوحة الأدمن</a></section>' : ''}<section><p class="eyebrow">الأساسيات</p><h2>دخلك</h2>
