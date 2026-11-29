@@ -419,7 +419,7 @@ function render() {
   applyTheme();
   if (!user) { sh = null; drawSheet(); return authView(); }
   if (!loaded) { app.innerHTML = '<p class="boot">جاري تحميل بياناتك...</p>'; return; }
-  if (tab === 'log') logView(); else if (tab === 'reports') reportsView(); else if (tab === 'settings') settingsView(); else homeView();
+  if (tab === 'log') logView(); else if (tab === 'debts') debtsView(); else if (tab === 'reports') reportsView(); else if (tab === 'settings') settingsView(); else homeView();
 }
 window.addEventListener('hashchange', () => { tab = location.hash.replace('#', '') || 'home'; flash = ''; setMsg = ''; confirmImp = false; delId = null; payOpen = null; delDebt = null; if (sh) { sh = null; drawSheet(); } render(); scrollTo(0, 0); });
 
