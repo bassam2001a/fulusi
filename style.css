@@ -122,3 +122,15 @@ section>.btn,.card>.btn{display:block;width:100%}
 .hero{font-size:18px}
 input[type=range]{accent-color:var(--teal)}
 .row .btn.ghost{border:1px solid var(--bd);min-height:40px;padding:6px 14px;color:var(--ink2)}
+
+/* setup menu */
+.parts .ps{display:none}
+.parts.show-main .ps.m{display:block}
+.parts.show-inc .ps.p-inc,.parts.show-bg .ps.p-bg,.parts.show-rc .ps.p-rc,.parts.show-gl .ps.p-gl,.parts.show-qk .ps.p-qk{display:block}
+.tr{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.tr .status{flex-basis:100%}
+.mi{display:flex;align-items:center;gap:12px;padding:14px 4px;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;min-height:64px}
+.mi div{flex:1}.mi b{display:block}.mi small{color:var(--ink2)}
+.mi>.ic{color:var(--ink3)}
+.backl{display:inline-flex;align-items:center;gap:6px;margin:10px 0 0;color:var(--teal);text-decoration:none;font-weight:600;min-height:44px}
+.backl .ic{transform:scaleX(-1);width:20px;height:20px}
