@@ -120,3 +120,5 @@ section>.btn,.card>.btn{display:block;width:100%}
 .toast{bottom:calc(96px + env(safe-area-inset-bottom))}
 .facts div,.row{min-height:48px}
 .hero{font-size:18px}
+input[type=range]{accent-color:var(--teal)}
+.row .btn.ghost{border:1px solid var(--bd);min-height:40px;padding:6px 14px;color:var(--ink2)}
