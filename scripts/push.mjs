@@ -1,0 +1,76 @@
+import admin from 'firebase-admin';
+const sa = JSON.parse(process.env.FIREBASE_SA);
+admin.initializeApp({ credential: admin.credential.cert(sa) });
+const db = admin.firestore(), msg = admin.messaging();
+const TEST = process.env.TEST === 'true', DRY = process.env.DRY === 'true';
+const DAY = 864e5, TZ = 'Africa/Cairo';
+const CAT = { food: 'أكل وشرب', move: 'مواصلات', bills: 'فواتير واشتراكات', study: 'تعليم وكورسات', fun: 'ترفيه', other: 'أخرى' };
+const fmt = (n) => Math.round(n).toLocaleString('en-US') + ' ج';
+function cairo() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return { m: p.year + '-' + p.month, d: +p.day, h: +p.hour, ymd: p.year + '-' + p.month + '-' + p.day };
+}
+const tms = (t) => (t && t.toMillis ? t.toMillis() : +t || 0);
+const URL_BASE = 'https://bassam2001a.github.io/fulusi/';
+function events(u, cfg, sub, pd, t) {
+  const on = Object.assign({ r: 1, b: 1, c: 1, t: 1 }, pd.on || {}), hr = Math.min(23, Math.max(0, +pd.hr || 21)), out = [];
+  const e = Array.isArray(u.e) ? u.e : [];
+  if (on.r && t.h >= hr && !e.some((x) => x.m === t.m && x.d === t.d)) out.push({ id: 'r-' + t.ymd, title: 'فلوسي', body: 'سجّلت مصاريفك النهارده؟ خد دقيقة وسجّلها.', url: URL_BASE + '#home' });
+  if (on.b && u.bg) for (const c of Object.keys(u.bg)) {
+    const lim = +u.bg[c]; if (!(lim > 0) || !CAT[c]) continue;
+    const sp = e.filter((x) => x.m === t.m && x.k === 'o' && x.c === c).reduce((s, x) => s + (+x.a || 0), 0), pct = sp / lim * 100;
+    if (pct >= 100) out.push({ id: 'b-' + t.m + '-' + c + '-100', also: 'b-' + t.m + '-' + c + '-80', title: 'عدّيت الميزانية', body: CAT[c] + ': صرفت ' + fmt(sp) + ' من ' + fmt(lim) + ' (' + Math.round(pct) + '٪)', url: URL_BASE + '#home' });
+    else if (pct >= 80) out.push({ id: 'b-' + t.m + '-' + c + '-80', title: 'قربت تخلّص الميزانية', body: CAT[c] + ': صرفت ' + fmt(sp) + ' من ' + fmt(lim) + ' (' + Math.round(pct) + '٪)', url: URL_BASE + '#home' });
+  }
+  if (on.c && t.h >= 9 && Array.isArray(u.rc)) for (const r of u.rc) if (+r.d === t.d && !(r.sm && r.sm > t.m)) out.push({ id: 'c-' + t.m + '-' + r.i, title: 'مصروف ثابت النهارده', body: (r.n || CAT[r.c] || 'مصروف') + ': ' + fmt(+r.a) + ' (يوم ' + r.d + ' من الشهر)', url: URL_BASE + '#settings' });
+  if (on.t && cfg && cfg.sub === true && sub) {
+    const now = Date.now();
+    if (sub.plan === 'trial') {
+      const end = tms(sub.start) + ((+cfg.trial || 14) + (+sub.ext || 0)) * DAY, left = Math.ceil((end - now) / DAY), k = tms(sub.start);
+      if (left <= 0) out.push({ id: 't0-' + k, title: 'التجربة المجانية خلصت', body: cfg.msg || 'كلم الإدارة لتفعيل الاشتراك.', url: URL_BASE });
+      else if (left <= 2) out.push({ id: 't2-' + k, title: 'التجربة المجانية بتخلص قريب', body: 'فاضل ' + left + ' يوم على انتهاء التجربة.', url: URL_BASE });
+    } else if (sub.plan === 'active' && +sub.until > 0) {
+      const left = Math.ceil((+sub.until - now) / DAY);
+      if (left <= 0) out.push({ id: 'a0-' + sub.until, title: 'الاشتراك خلص', body: cfg.msg || 'كلم الإدارة لتجديد الاشتراك.', url: URL_BASE });
+      else if (left <= 3) out.push({ id: 'a3-' + sub.until, title: 'الاشتراك بيخلص قريب', body: 'فاضل ' + left + ' يوم.', url: URL_BASE });
+    }
+  }
+  return out;
+}
+async function send(ref, pd, ev) {
+  const tokens = Array.isArray(pd.tokens) ? pd.tokens : [], dead = [];
+  let ok = 0;
+  for (const token of tokens) {
+    try {
+      await msg.send({ token, data: { title: ev.title, body: ev.body, url: ev.url, tag: ev.id.split('-')[0] }, webpush: { headers: { Urgency: 'high', TTL: '86400' } } }, DRY);
+      ok++;
+    } catch (err) {
+      const c = err.code || '';
+      console.log('send error', c);
+      if (c.includes('registration-token-not-registered') || c.includes('invalid-registration-token')) dead.push(token);
+    }
+  }
+  if (dead.length) await ref.update({ tokens: admin.firestore.FieldValue.arrayRemove(...dead) });
+  return ok;
+}
+const t = cairo();
+const cfgS = await db.doc('config/app').get(), cfg = cfgS.exists ? cfgS.data() : null;
+const all = await db.collection('push').get();
+console.log('push docs:', all.size, 'cairo', t.ymd, t.h);
+for (const d of all.docs) {
+  const pd = d.data(), uid = d.id;
+  if (!Array.isArray(pd.tokens) || !pd.tokens.length) continue;
+  if (TEST) { const ok = await send(d.ref, pd, { id: 'test', title: 'فلوسي', body: 'تجربة التنبيهات شغالة ✓', url: URL_BASE }); console.log('test sent to', ok, 'device(s)'); continue; }
+  const [us, ss] = await Promise.all([db.doc('users/' + uid).get(), db.doc('subs/' + uid).get()]);
+  if (!us.exists) continue;
+  const sent = pd.sent || {}, evs = events(us.data(), cfg, ss.exists ? ss.data() : null, pd, t), upd = {};
+  for (const ev of evs) {
+    if (sent[ev.id]) continue;
+    const ok = await send(d.ref, pd, ev);
+    console.log('event', ev.id.split('-')[0], 'devices', ok);
+    if (ok > 0) { upd['sent.' + ev.id] = Date.now(); if (ev.also) upd['sent.' + ev.also] = Date.now(); }
+  }
+  for (const k of Object.keys(sent)) if (Date.now() - sent[k] > 45 * DAY) upd['sent.' + k] = admin.firestore.FieldValue.delete();
+  if (Object.keys(upd).length) await d.ref.update(upd);
+}
+console.log('done');
