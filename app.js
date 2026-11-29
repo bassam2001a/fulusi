@@ -1,6 +1,6 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, doc, onSnapshot, setDoc, getDoc, getDocs, collection, updateDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, doc, onSnapshot, setDoc, getDoc, getDocs, collection, updateDoc, serverTimestamp, arrayUnion, arrayRemove } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyApIW9dDX5_Udn39E0OvF5CCzUicT4dUtI',
@@ -85,9 +85,53 @@ async function startSubs(u) {
     else await updateDoc(ref, { email: u.email || '', last: serverTimestamp(), n: (+d.data().n || 0) + 1 });
   } catch (e) {}
   if (!user || user.uid !== u.uid) return;
+  subUns.push(onSnapshot(doc(db, 'push', u.uid), (sn) => { pushDoc = sn.exists() ? sn.data() : null; if (tab === 'settings') render(); }, () => {}));
   subUns.push(onSnapshot(doc(db, 'config', 'app'), (sn) => { cfg = sn.exists() ? sn.data() : null; render(); }, () => {}));
   subUns.push(onSnapshot(ref, (sn) => { sub = sn.exists() ? sn.data() : null; render(); }, () => {}));
   subUns.push(onSnapshot(collection(db, 'subs'), (sn) => { if (sn.metadata.fromCache) return; isAdm = true; allSubs = sn.docs.map((x) => ({ id: x.id, ...x.data() })); render(); }, () => { isAdm = false; allSubs = []; render(); }));
+}
+const VAPID = 'BDMZUBwS0h46DHDfRkFV_BtJAG276CVeX0ag8HHXgDkW_EF4q-StL4Rb1yYZZq7I_W-19Wr2gd_aDZQ9JAoYj2Q';
+let pushDoc = null, pushMsg = '', pushUn = null;
+const pushOK = () => 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
+const myTok = () => { try { return localStorage.getItem('fulusi.pt') || ''; } catch (e) { return ''; } };
+async function getTok() {
+  const { getMessaging, getToken } = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js');
+  const reg = await navigator.serviceWorker.ready;
+  return getToken(getMessaging(fb), { vapidKey: VAPID, serviceWorkerRegistration: reg });
+}
+async function pushOn() {
+  if (!pushOK()) { pushMsg = 'جهازك أو متصفحك مش بيدعم التنبيهات. على الآيفون ضيف التطبيق للشاشة الرئيسية الأول.'; return render(); }
+  try {
+    const p = await Notification.requestPermission();
+    if (p !== 'granted') { pushMsg = 'التنبيهات مرفوضة من إعدادات المتصفح. اسمح بيها وجرب تاني.'; return render(); }
+    const t = await getTok(); if (!t) throw new Error('no token');
+    await setDoc(doc(db, 'push', user.uid), { tokens: arrayUnion(t), tz: 'Africa/Cairo' }, { merge: true });
+    try { localStorage.setItem('fulusi.pt', t); } catch (e) {}
+    pushMsg = 'اتفعلت التنبيهات على الجهاز ده ✓';
+  } catch (e) { pushMsg = 'معرفتش أفعّل التنبيهات: ' + (e.code || e.message || ''); }
+  render();
+}
+async function pushOff() {
+  const t = myTok();
+  try { if (t) await setDoc(doc(db, 'push', user.uid), { tokens: arrayRemove(t) }, { merge: true }); localStorage.removeItem('fulusi.pt'); pushMsg = 'اتقفلت على الجهاز ده.'; } catch (e) { pushMsg = 'فشل القفل.'; }
+  render();
+}
+const savePush = (patch) => setDoc(doc(db, 'push', user.uid), patch, { merge: true }).catch(() => {});
+function pushSection() {
+  const on = !!myTok() && typeof Notification !== 'undefined' && Notification.permission === 'granted';
+  const pd = pushDoc || {}, o = Object.assign({ r: 1, b: 1, c: 1, t: 1 }, pd.on || {}), hr = +pd.hr || 21;
+  const tg = (k, l) => `<button type="button" class="chip ${o[k] ? 'on' : ''}" data-pt="${k}">${l}</button>`;
+  return `<section><p class="eyebrow">تنبيهات على جهازك</p><h2>الإشعارات</h2>
+  <p class="sub" style="font-size:13px">بتوصلك حتى لو التطبيق مقفول. على الآيفون لازم تضيف التطبيق للشاشة الرئيسية الأول.</p>
+  <div class="row"><div><b>${on ? 'شغالة على الجهاز ده' : 'مقفولة'}</b></div><button class="btn ${on ? 'ghost' : ''}" id="ptog" type="button">${on ? 'اقفلها' : 'فعّلها'}</button></div>
+  ${on ? `<label>تذكير التسجيل اليومي الساعة</label><div class="chips" data-chips="phr">${[[19, '7 م'], [20, '8 م'], [21, '9 م'], [22, '10 م']].map(([v, l]) => `<button type="button" class="chip ${hr === v ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div>
+  <label>اللي توصلني عليه</label><div class="chips">${tg('r', 'تذكير يومي')}${tg('b', 'الميزانية 80٪')}${tg('c', 'مصروف ثابت')}${tg('t', 'التجربة والاشتراك')}</div>` : ''}
+  <p class="sub" style="font-size:13px">${esc(pushMsg)}</p></section>`;
+}
+function bindPush() {
+  const b = $('#ptog'); if (b) b.onclick = () => { const on = !!myTok() && Notification.permission === 'granted'; if (on) pushOff(); else pushOn(); };
+  document.querySelectorAll('[data-chips=phr] .chip').forEach((c) => c.onclick = () => { savePush({ hr: +c.dataset.v }); });
+  document.querySelectorAll('[data-pt]').forEach((c) => c.onclick = () => { const k = c.dataset.pt, o = Object.assign({ r: 1, b: 1, c: 1, t: 1 }, (pushDoc || {}).on || {}); o[k] = o[k] ? 0 : 1; savePush({ on: o }); });
 }
 let admChk = 0;
 async function checkAdmin() {
@@ -396,7 +440,7 @@ function settingsView() {
   checkAdmin();
   const totalSaved = store.e.filter((x) => x.k === 'o' && x.c === 'save').reduce((s, x) => s + x.a, 0);
   const backup = JSON.stringify(store);
-  shell(`${isAdm ? '<section><p class="eyebrow">للأدمن</p><h2>لوحة الإدارة</h2><a class="btn" href="#admin" style="display:block;text-align:center;text-decoration:none">افتح لوحة الأدمن</a></section>' : ''}<section><p class="eyebrow">الأساسيات</p><h2>دخلك</h2>
+  shell(`${isAdm ? '<section><p class="eyebrow">للأدمن</p><h2>لوحة الإدارة</h2><a class="btn" href="#admin" style="display:block;text-align:center;text-decoration:none">افتح لوحة الأدمن</a></section>' : ''}${pushSection()}<section><p class="eyebrow">الأساسيات</p><h2>دخلك</h2>
   <label for="inc">${store.inc ? 'الدخل الحالي ' + fmt(store.inc) + '. اكتب رقم جديد للتغيير' : 'دخلك الشهري الثابت (جنيه)'}</label><input id="inc" type="text" inputmode="decimal">
   <button class="btn" id="saveinc" type="button">حفظ الدخل</button>
   <p class="sub" style="font-size:13px">دخلك بيتغير؟ حط أقل شهر متوقعه، وسجّل أي زيادة كدخل إضافي.</p></section>
@@ -433,6 +477,7 @@ function settingsView() {
   <label for="imp">استيراد من نسخة</label><textarea id="imp" rows="4" placeholder="الصق النسخة الاحتياطية هنا"></textarea>
   <button class="btn sec" id="doimp" type="button">${confirmImp ? 'اضغط تاني لتأكيد الاستيراد' : 'استيراد'}</button></section>`);
   const upd = () => { $('#npv').textContent = $('#np').value + '٪'; $('#spv').textContent = $('#sp').value + '٪'; };
+  bindPush();
   $('#np').oninput = () => { if (+$('#np').value + +$('#sp').value > 100) $('#sp').value = 100 - $('#np').value; upd(); $('#wantv').textContent = 'الرغبات هي الباقي: ' + (100 - $('#np').value - $('#sp').value) + '٪.'; };
   $('#sp').oninput = () => { if (+$('#np').value + +$('#sp').value > 100) $('#np').value = 100 - $('#sp').value; upd(); $('#wantv').textContent = 'الرغبات هي الباقي: ' + (100 - $('#np').value - $('#sp').value) + '٪.'; };
   $('#np').onchange = $('#sp').onchange = () => save({ ...store, np: +$('#np').value, sp: +$('#sp').value });
