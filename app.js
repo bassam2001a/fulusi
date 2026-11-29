@@ -202,7 +202,8 @@ const IC = {
   save: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',
   in: '<path d="M12 4v14M6 12l6 6 6-6"/>',
   print: '<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/>',
-  close: '<path d="M6 6l12 12M18 6L6 18"/>'
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/>'
 };
 const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || IC.other}</svg>`;
 let toastT = null;
@@ -286,13 +287,12 @@ function authMsg(e) {
   return 'حصلت مشكلة، جرب تاني.';
 }
 
-const TABS = [['home', 'الرئيسية', 'home'], ['log', 'الحركات', 'list'], ['debts', 'الديون', 'wallet'], ['reports', 'التقارير', 'chart'], ['settings', 'إعدادات', 'sliders']];
+const TABS = [['home', 'الرئيسية', 'home'], ['log', 'الحركات', 'list'], ['debts', 'الديون', 'wallet'], ['reports', 'التقارير', 'chart'], ['settings', 'الإعدادات', 'sliders']];
 function shell(body) {
   const s = stats(THIS);
-  app.innerHTML = `<div class="wrap"><div class="top"><div><h1>فلوسي</h1><p class="fact">${s.total > 0 ? 'المتبقي ' + fmt(s.left) : 'ابدأ بدخلك الشهري'}</p></div><div style="text-align:end"><button class="btn ghost" id="out" type="button">خروج</button><div class="status" id="status">${esc(syncState)}</div></div></div>${subBar()}${body}
+  app.innerHTML = `<div class="wrap"><div class="top"><div><h1>فلوسي</h1><p class="fact">${s.total > 0 ? 'المتبقي ' + fmt(s.left) : 'ابدأ بدخلك الشهري'}</p></div><div style="text-align:end"><button class="btn ghost out" id="out" type="button">${ic('logout')}<span>خروج</span></button><div class="status" id="status">${esc(syncState)}</div></div></div>${subBar()}${body}
   <div class="note">${esc(user.email)} · بياناتك متخزنة على حسابك وبتتزامن بين أجهزتك.</div></div>
-  <nav class="tabbar">${TABS.map(([k, l, i]) => `<a href="#${k}" class="${tab === k ? 'on' : ''}">${ic(i)}<span>${l}</span></a>`).join('')}</nav>
-  ${access().ok ? `<button class="fab" id="fab" type="button" aria-label="سجّل حركة">${ic('plus')}</button>` : ''}`;
+  <nav class="tabbar">${TABS.map(([k, l, i], n) => (n === 2 ? `<span class="tabadd">${access().ok ? `<button id="fab" type="button" aria-label="سجّل حركة">${ic('plus')}</button><small>سجّل</small>` : ''}</span>` : '') + `<a href="#${k}" class="${tab === k ? 'on' : ''}"><i class="tic">${ic(i)}</i><span>${l}</span></a>`).join('')}</nav>`;
   $('#out').onclick = () => signOut(auth);
   if ($('#fab')) $('#fab').onclick = openSheet;
 }
@@ -440,7 +440,7 @@ function settingsView() {
   checkAdmin();
   const totalSaved = store.e.filter((x) => x.k === 'o' && x.c === 'save').reduce((s, x) => s + x.a, 0);
   const backup = JSON.stringify(store);
-  shell(`${isAdm ? '<section><p class="eyebrow">للأدمن</p><h2>لوحة الإدارة</h2><a class="btn" href="#admin" style="display:block;text-align:center;text-decoration:none">افتح لوحة الأدمن</a></section>' : ''}${pushSection()}<section><p class="eyebrow">الأساسيات</p><h2>دخلك</h2>
+  shell(`${isAdm ? '<section><p class="eyebrow">للأدمن</p><h2>لوحة الإدارة</h2><a class="btn" href="#admin" style="display:block;text-align:center;text-decoration:none">افتح لوحة الأدمن</a></section>' : ''}<section><p class="eyebrow">الأساسيات</p><h2>دخلك</h2>
   <label for="inc">${store.inc ? 'الدخل الحالي ' + fmt(store.inc) + '. اكتب رقم جديد للتغيير' : 'دخلك الشهري الثابت (جنيه)'}</label><input id="inc" type="text" inputmode="decimal">
   <button class="btn" id="saveinc" type="button">حفظ الدخل</button>
   <p class="sub" style="font-size:13px">دخلك بيتغير؟ حط أقل شهر متوقعه، وسجّل أي زيادة كدخل إضافي.</p></section>
@@ -466,6 +466,7 @@ function settingsView() {
   <button class="btn sec" id="savegoal" type="button">إضافة هدف</button></section>
   <section><p class="eyebrow">الأزرار السريعة</p><h2>تسجيل بضغطة</h2>
   ${store.qk.length ? store.qk.map((q) => `<div class="row"><div><b>${esc(q.l)} · ${fmt(q.a)}</b><small>${catLabel(q.c)}</small></div><button class="btn ghost" data-qkdel="${q.i}" type="button">حذف</button></div>`).join('') : '<p class="sub" style="font-size:13px">من الرئيسية اكتب مبلغ واسم واضغط «احفظه كزر سريع».</p>'}</section>
+  ${pushSection()}
   <section><p class="eyebrow">الشكل</p><h2>الوضع الليلي</h2>${chipsHtml('th', [['auto', 'تلقائي'], ['light', 'فاتح'], ['dark', 'ليلي']], store.th)}</section>
   <section><p class="eyebrow">على موبايلك</p><h2>ثبّت فلوسي كتطبيق</h2>
   ${installEv ? '<button class="btn" id="inst" type="button">تثبيت التطبيق</button>' : '<p class="sub">على أندرويد (كروم): قايمة النقط التلاتة ثم «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».<br>على آيفون (سفاري): زرار المشاركة ثم «إضافة إلى الشاشة الرئيسية».</p>'}</section>
