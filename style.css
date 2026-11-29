@@ -83,3 +83,12 @@ body.lock{overflow:hidden}
 .debt .hb{margin:10px 0 4px}
 .report .btn{display:inline-flex;align-items:center;gap:8px}
 @media print{.tabbar,.fab,.top,.noprint,.seg,.note,#sheet,#toast{display:none!important}body,html{background:#fff!important;color:#000!important}:root{--ink:#000;--ink2:#333;--ink3:#555;--line:#ccc;--card:#fff;--page:#fff}.wrap{padding:0}.card{break-inside:avoid}section{break-inside:avoid}}
+.pill{display:inline-block;margin:6px 0 2px;padding:5px 12px;border-radius:99px;background:rgba(212,160,23,.18);color:#a37400;font-size:13px;font-weight:700}
+.banner{margin:10px 0;padding:12px 14px;border-radius:14px;background:#fdecea;color:#a12622;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.banner small{opacity:.85}
+.adm-st{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+.adm-st div{background:rgba(127,127,127,.12);border-radius:12px;padding:10px 4px}.adm-st b{display:block;font-size:20px}.adm-st small{font-size:11px}
+.adm-u{padding:12px 0;border-top:1px solid rgba(127,127,127,.25)}.adm-u small{display:block;opacity:.7;font-size:12px;margin:2px 0 6px}
+.adm-u b{word-break:break-all}
+.tag{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700}.tag.ok{background:#dff5e3;color:#1c6b30}.tag.tr{background:#fff1c9;color:#8a6200}.tag.bad{background:#fdecea;color:#a12622}
+.adm-a{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.adm-a button{border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit;border-radius:10px;padding:7px 10px;font:inherit;font-size:12.5px}
