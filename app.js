@@ -1,6 +1,6 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, doc, onSnapshot, setDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, doc, onSnapshot, setDoc, getDoc, collection, updateDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyApIW9dDX5_Udn39E0OvF5CCzUicT4dUtI',
@@ -57,7 +57,40 @@ function clean(p) {
   s.nx = Math.max(+p.nx || 1, s.e.reduce((m, x) => Math.max(m, x.i), 0) + 1);
   return s;
 }
+let cfg = null, sub = null, isAdm = false, allSubs = [], subUns = [], admMsg = '';
+const DAY = 864e5, tms = (t) => (t && t.toMillis ? t.toMillis() : (typeof t === 'number' ? t : Date.now()));
+function access() {
+  if (!cfg || cfg.sub !== true || !sub) return { ok: true, kind: 'off', left: 0 };
+  const now = Date.now();
+  if (sub.plan === 'free') return { ok: true, kind: 'free', left: 0 };
+  if (sub.plan === 'active') { const u = +sub.until || 0; return u === 0 || u > now ? { ok: true, kind: 'active', left: u ? Math.ceil((u - now) / DAY) : 0 } : { ok: false, kind: 'expired', left: 0 }; }
+  if (sub.plan === 'trial') { const end = tms(sub.start) + ((+cfg.trial || 14) + (+sub.ext || 0)) * DAY; return now < end ? { ok: true, kind: 'trial', left: Math.max(1, Math.ceil((end - now) / DAY)) } : { ok: false, kind: 'expired', left: 0 }; }
+  return { ok: false, kind: 'expired', left: 0 };
+}
+const BLOCKMSG = 'الاشتراك خلص. تقدر تشوف بياناتك وتنسخ نسخة احتياطية بس.';
+function subBar() {
+  const a = access(); if (!cfg || cfg.sub !== true) return '';
+  if (a.kind === 'trial') return `<div class="pill">تجربة مجانية: فاضل ${a.left} يوم</div>`;
+  if (a.kind === 'active' && a.left) return `<div class="pill">اشتراكك فاضل فيه ${a.left} يوم</div>`;
+  if (!a.ok) return `<div class="banner"><b>${a.kind === 'expired' ? 'التجربة أو الاشتراك خلص' : ''}</b><span>${esc(cfg.msg || 'كلم الإدارة لتفعيل الاشتراك.')}</span><small>${BLOCKMSG}</small></div>`;
+  return '';
+}
+function stopSubs() { subUns.forEach((f) => f()); subUns = []; cfg = null; sub = null; isAdm = false; allSubs = []; }
+async function startSubs(u) {
+  stopSubs();
+  const ref = doc(db, 'subs', u.uid);
+  try {
+    const d = await getDoc(ref);
+    if (!d.exists()) await setDoc(ref, { email: u.email || '', start: serverTimestamp(), plan: 'trial', ext: 0, last: serverTimestamp(), n: 1 });
+    else await updateDoc(ref, { email: u.email || '', last: serverTimestamp(), n: (+d.data().n || 0) + 1 });
+  } catch (e) {}
+  if (!user || user.uid !== u.uid) return;
+  subUns.push(onSnapshot(doc(db, 'config', 'app'), (sn) => { cfg = sn.exists() ? sn.data() : null; render(); }, () => {}));
+  subUns.push(onSnapshot(ref, (sn) => { sub = sn.exists() ? sn.data() : null; render(); }, () => {}));
+  subUns.push(onSnapshot(collection(db, 'subs'), (sn) => { isAdm = true; allSubs = sn.docs.map((x) => ({ id: x.id, ...x.data() })); render(); }, () => { isAdm = false; }));
+}
 async function save(next) {
+  if (!access().ok) { toast(BLOCKMSG); return; }
   store = next; cacheLocal(); render();
   if (!user) return;
   syncState = 'جاري الحفظ...'; paintStatus();
@@ -132,7 +165,7 @@ try { const t0 = localStorage.getItem('fulusi.th'); if (t0) document.documentEle
 
 /* ---- quick-add sheet ---- */
 let sh = null;
-function openSheet() { sh = { kind: 'o', cat: 'food', goal: 0, yest: false, amt: '', note: '' }; drawSheet(); setTimeout(() => { const a = $('#samt'); if (a) a.focus(); }, 60); }
+function openSheet() { if (!access().ok) { toast(BLOCKMSG); return; } sh = { kind: 'o', cat: 'food', goal: 0, yest: false, amt: '', note: '' }; drawSheet(); setTimeout(() => { const a = $('#samt'); if (a) a.focus(); }, 60); }
 function closeSheet() { sh = null; drawSheet(); }
 function keepSheet() { if (!sh) return; const a = $('#samt'), n = $('#snote'); if (a) sh.amt = a.value; if (n) sh.note = n.value; }
 function drawSheet() {
@@ -205,12 +238,12 @@ function authMsg(e) {
 const TABS = [['home', 'الرئيسية', 'home'], ['log', 'الحركات', 'list'], ['debts', 'الديون', 'wallet'], ['reports', 'التقارير', 'chart'], ['settings', 'إعدادات', 'sliders']];
 function shell(body) {
   const s = stats(THIS);
-  app.innerHTML = `<div class="wrap"><div class="top"><div><h1>فلوسي</h1><p class="fact">${s.total > 0 ? 'المتبقي ' + fmt(s.left) : 'ابدأ بدخلك الشهري'}</p></div><div style="text-align:end"><button class="btn ghost" id="out" type="button">خروج</button><div class="status" id="status">${esc(syncState)}</div></div></div>${body}
+  app.innerHTML = `<div class="wrap"><div class="top"><div><h1>فلوسي</h1><p class="fact">${s.total > 0 ? 'المتبقي ' + fmt(s.left) : 'ابدأ بدخلك الشهري'}</p></div><div style="text-align:end"><button class="btn ghost" id="out" type="button">خروج</button><div class="status" id="status">${esc(syncState)}</div></div></div>${subBar()}${body}
   <div class="note">${esc(user.email)} · بياناتك متخزنة على حسابك وبتتزامن بين أجهزتك.</div></div>
   <nav class="tabbar">${TABS.map(([k, l, i]) => `<a href="#${k}" class="${tab === k ? 'on' : ''}">${ic(i)}<span>${l}</span></a>`).join('')}</nav>
-  <button class="fab" id="fab" type="button" aria-label="سجّل حركة">${ic('plus')}</button>`;
+  ${access().ok ? `<button class="fab" id="fab" type="button" aria-label="سجّل حركة">${ic('plus')}</button>` : ''}`;
   $('#out').onclick = () => signOut(auth);
-  $('#fab').onclick = openSheet;
+  if ($('#fab')) $('#fab').onclick = openSheet;
 }
 const chipsHtml = (name, opts, val) => `<div class="chips" data-chips="${name}">${opts.map(([v, l]) => `<button type="button" class="chip ${v === val ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div>`;
 function monthPicker() {
@@ -355,7 +388,7 @@ let confirmImp = false, setMsg = '', rcCat = 'bills';
 function settingsView() {
   const totalSaved = store.e.filter((x) => x.k === 'o' && x.c === 'save').reduce((s, x) => s + x.a, 0);
   const backup = JSON.stringify(store);
-  shell(`<section><p class="eyebrow">الأساسيات</p><h2>دخلك</h2>
+  shell(`${isAdm ? '<section><p class="eyebrow">للأدمن</p><h2>لوحة الإدارة</h2><a class="btn" href="#admin" style="display:block;text-align:center;text-decoration:none">افتح لوحة الأدمن</a></section>' : ''}<section><p class="eyebrow">الأساسيات</p><h2>دخلك</h2>
   <label for="inc">${store.inc ? 'الدخل الحالي ' + fmt(store.inc) + '. اكتب رقم جديد للتغيير' : 'دخلك الشهري الثابت (جنيه)'}</label><input id="inc" type="text" inputmode="decimal">
   <button class="btn" id="saveinc" type="button">حفظ الدخل</button>
   <p class="sub" style="font-size:13px">دخلك بيتغير؟ حط أقل شهر متوقعه، وسجّل أي زيادة كدخل إضافي.</p></section>
@@ -415,18 +448,52 @@ function settingsView() {
   };
 }
 
+function stTxt(x) {
+  const c = cfg || { trial: 14 }, now = Date.now();
+  if (x.plan === 'free') return ['مجاني دايم', 'ok'];
+  if (x.plan === 'active') { const u = +x.until || 0; return u === 0 ? ['مشترك', 'ok'] : u > now ? ['مشترك، فاضل ' + Math.ceil((u - now) / DAY) + ' يوم', 'ok'] : ['اشتراك منتهي', 'bad']; }
+  if (x.plan === 'trial') { const end = tms(x.start) + ((+c.trial || 14) + (+x.ext || 0)) * DAY; return now < end ? ['تجربة، فاضل ' + Math.ceil((end - now) / DAY) + ' يوم', 'tr'] : ['التجربة خلصت', 'bad']; }
+  return ['موقوف', 'bad'];
+}
+const dfmt = (t) => { const m = tms(t); return m ? new Date(m).toLocaleDateString('en-GB') : '-'; };
+async function admDo(fn, msg) { try { await fn(); admMsg = msg; } catch (e) { admMsg = 'فشلت العملية: ' + (e.code || ''); } render(); }
+function adminView() {
+  const c = cfg || { sub: false, trial: 14, msg: '' };
+  const rows = allSubs.slice().sort((a, b) => tms(b.start) - tms(a.start));
+  const cnt = { all: rows.length, tr: 0, bad: 0, ok: 0 };
+  rows.forEach((x) => { const k = stTxt(x)[1]; if (k === 'tr') cnt.tr++; else if (k === 'bad') cnt.bad++; else cnt.ok++; });
+  shell(`<section><p class="eyebrow">الإدارة</p><h2>الاشتراكات</h2>
+  <div class="row"><div><b>وضع الاشتراك: ${c.sub ? 'شغال' : 'مقفول'}</b><small>${c.sub ? 'المستخدمين اللي تجربتهم خلصت مش هيقدروا يسجلوا.' : 'الكل بيستخدم مجاناً. شغّله لما تحب.'}</small></div><button class="btn ${c.sub ? 'ghost' : ''}" id="asw" type="button">${c.sub ? 'اقفله' : 'شغّله'}</button></div>
+  <label for="atr">أيام التجربة المجانية</label><input id="atr" type="text" inputmode="numeric" value="${+c.trial || 14}">
+  <label for="amg">الرسالة اللي بتظهر لما الاشتراك يخلص</label><input id="amg" type="text" maxlength="120" value="${esc(c.msg || '')}">
+  <button class="btn sec" id="asave" type="button">حفظ الإعدادات</button><p class="sub" id="amsg" style="font-size:13px">${esc(admMsg)}</p></section>
+  <section><p class="eyebrow">إحصائيات</p><div class="adm-st"><div><b>${cnt.all}</b><small>الكل</small></div><div><b>${cnt.tr}</b><small>تجربة</small></div><div><b>${cnt.ok}</b><small>مشترك/مجاني</small></div><div><b>${cnt.bad}</b><small>منتهي</small></div></div></section>
+  <section><p class="eyebrow">المستخدمين</p>${rows.map((x) => { const [t, k] = stTxt(x); return `<div class="adm-u"><div><b dir="ltr">${esc(x.email || x.id.slice(0, 8))}</b><small>سجل ${dfmt(x.start)} · آخر دخول ${dfmt(x.last)} · ${+x.n || 0} مرة</small><span class="tag ${k}">${t}</span></div><div class="adm-a"><button type="button" data-a="m" data-id="${x.id}">اشتراك 30 يوم</button><button type="button" data-a="y" data-id="${x.id}">سنة</button><button type="button" data-a="f" data-id="${x.id}">مجاني</button><button type="button" data-a="e" data-id="${x.id}">+7 تجربة</button><button type="button" data-a="s" data-id="${x.id}">إيقاف</button></div></div>`; }).join('') || '<p class="sub">مفيش مستخدمين لسه.</p>'}</section>`);
+  $('#asw').onclick = () => { if (!confirm(c.sub ? 'تقفل وضع الاشتراك؟ الكل هيرجع يستخدم مجاناً.' : 'تشغل وضع الاشتراك؟ اللي تجربته خلصت هيتوقف عن التسجيل.')) return; admDo(() => setDoc(doc(db, 'config', 'app'), { sub: !c.sub, trial: +c.trial || 14, msg: c.msg || '' }), c.sub ? 'اتقفل ✓' : 'اتشغل ✓'); };
+  $('#asave').onclick = () => { const t = parseInt(digits($('#atr').value), 10); if (!(t >= 1 && t <= 365)) { admMsg = 'أيام التجربة من 1 لـ 365.'; return render(); } admDo(() => setDoc(doc(db, 'config', 'app'), { sub: !!c.sub, trial: t, msg: $('#amg').value.trim().slice(0, 120) }), 'اتحفظت ✓'); };
+  document.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => {
+    const x = allSubs.find((y) => y.id === b.dataset.id); if (!x) return; const r = doc(db, 'subs', x.id), a = b.dataset.a, now = Date.now();
+    if (a === 'm') admDo(() => updateDoc(r, { plan: 'active', until: now + 30 * DAY }), 'اتفعّل 30 يوم ✓');
+    else if (a === 'y') admDo(() => updateDoc(r, { plan: 'active', until: now + 365 * DAY }), 'اتفعّل سنة ✓');
+    else if (a === 'f') admDo(() => updateDoc(r, { plan: 'free', until: 0 }), 'بقى مجاني ✓');
+    else if (a === 'e') admDo(() => updateDoc(r, { ext: (+x.ext || 0) + 7 }), 'اتزودت 7 أيام ✓');
+    else if (confirm('توقف المستخدم ده؟')) admDo(() => updateDoc(r, { plan: 'expired' }), 'اتوقف ✓');
+  });
+}
+
 function render() {
   applyTheme();
   if (!user) { sh = null; drawSheet(); return authView(); }
   if (!loaded) { app.innerHTML = '<p class="boot">جاري تحميل بياناتك...</p>'; return; }
-  if (tab === 'log') logView(); else if (tab === 'debts') debtsView(); else if (tab === 'reports') reportsView(); else if (tab === 'settings') settingsView(); else homeView();
+  if (tab === 'log') logView(); else if (tab === 'debts') debtsView(); else if (tab === 'reports') reportsView(); else if (tab === 'admin' && isAdm) adminView(); else if (tab === 'settings') settingsView(); else homeView();
 }
 window.addEventListener('hashchange', () => { tab = location.hash.replace('#', '') || 'home'; flash = ''; setMsg = ''; confirmImp = false; delId = null; payOpen = null; delDebt = null; if (sh) { sh = null; drawSheet(); } render(); scrollTo(0, 0); });
 
 onAuthStateChanged(auth, (u) => {
   if (unsub) { unsub(); unsub = null; }
   user = u; loaded = false;
-  if (!u) { store = EMPTY(); return render(); }
+  if (!u) { stopSubs(); store = EMPTY(); return render(); }
+  startSubs(u);
   try { const c = localStorage.getItem(lsKey(u.uid)); if (c) { store = clean(JSON.parse(c)); loaded = true; } } catch (e) {}
   render();
   unsub = onSnapshot(doc(db, 'users', u.uid), { includeMetadataChanges: true }, (snap) => {
