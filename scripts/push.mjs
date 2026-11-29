@@ -55,7 +55,14 @@ async function send(ref, pd, ev) {
 }
 const t = cairo();
 const cfgS = await db.doc('config/app').get(), cfg = cfgS.exists ? cfgS.data() : null;
+const bcs = TEST ? { docs: [] } : await db.collection('bc').where('done', '==', 0).get();
 const all = await db.collection('push').get();
+for (const bd of bcs.docs) {
+  const x = bd.data(); let n = 0;
+  for (const d of all.docs) { if (x.to !== 'all' && x.to !== d.id) continue; const pd = d.data(); if (!Array.isArray(pd.tokens) || !pd.tokens.length) continue; n += await send(d.ref, pd, { id: 'bc-' + bd.id, title: String(x.t || 'فلوسي'), body: String(x.b || ''), url: URL_BASE }); }
+  console.log('broadcast', bd.id.slice(0, 4), 'to', x.to === 'all' ? 'all' : 'one', 'devices', n);
+  if (!DRY) await bd.ref.update({ done: 1, n, sentAt: Date.now() });
+}
 console.log('push docs:', all.size, 'cairo', t.ymd, t.h);
 for (const d of all.docs) {
   const pd = d.data(), uid = d.id;
