@@ -243,7 +243,7 @@ onAuthStateChanged(auth, (u) => {
   if (!u) { store = EMPTY(); return render(); }
   try { const c = localStorage.getItem(lsKey(u.uid)); if (c) { store = clean(JSON.parse(c)); loaded = true; } } catch (e) {}
   render();
-  unsub = onSnapshot(doc(db, 'users', u.uid), (snap) => {
+  unsub = onSnapshot(doc(db, 'users', u.uid), { includeMetadataChanges: true }, (snap) => {
     if (snap.exists()) { if (!snap.metadata.hasPendingWrites) { store = clean(snap.data()); cacheLocal(); } }
     else if (!loaded) store = EMPTY();
     loaded = true; syncState = snap.metadata.fromCache ? 'شغال أوفلاين' : 'متزامن ✓'; render();
