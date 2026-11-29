@@ -13,7 +13,7 @@ function cairo() {
 const tms = (t) => (t && t.toMillis ? t.toMillis() : +t || 0);
 const URL_BASE = 'https://bassam2001a.github.io/fulusi/';
 function events(u, cfg, sub, pd, t) {
-  const on = Object.assign({ r: 1, b: 1, c: 1, t: 1 }, pd.on || {}), hr = Math.min(23, Math.max(0, +pd.hr || 21)), out = [];
+  const gn = (cfg && cfg.n) || {}, on = Object.assign({ r: 1, b: 1, c: 1, t: 1 }, gn), hr = Math.min(23, Math.max(0, +gn.hr || 21)), out = [];
   const e = Array.isArray(u.e) ? u.e : [];
   if (on.r && t.h >= hr && !e.some((x) => x.m === t.m && x.d === t.d)) out.push({ id: 'r-' + t.ymd, title: 'فلوسي', body: 'سجّلت مصاريفك النهارده؟ خد دقيقة وسجّلها.', url: URL_BASE + '#home' });
   if (on.b && u.bg) for (const c of Object.keys(u.bg)) {
