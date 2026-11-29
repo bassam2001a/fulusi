@@ -20,7 +20,7 @@ const CATS = [
   { v: 'bills', l: 'فواتير واشتراكات', b: 'need' }, { v: 'study', l: 'تعليم وكورسات', b: 'need' },
   { v: 'fun', l: 'ترفيه', b: 'want' }, { v: 'other', l: 'أخرى', b: 'want' }, { v: 'save', l: 'ادخار', b: 'save' }
 ];
-const EMPTY = () => ({ inc: 0, gn: '', gt: 0, np: 50, sp: 20, e: [], nx: 1, bg: {}, rc: [], gl: [], qk: [] });
+const EMPTY = () => ({ inc: 0, gn: '', gt: 0, np: 50, sp: 20, e: [], nx: 1, bg: {}, rc: [], gl: [], qk: [], db: [], th: 'auto' });
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -51,7 +51,9 @@ function clean(p) {
   s.gn = ''; s.gt = 0;
   s.qk = (Array.isArray(p.qk) ? p.qk : []).filter((x) => x && okc(x.c) && +x.a > 0).map((x) => ({ i: +x.i || 0, l: String(x.l || '').slice(0, 20), c: x.c, a: +x.a }));
   const idfix = (arr) => { let mx = arr.reduce((m, x) => Math.max(m, x.i), 0); arr.forEach((x) => { if (!x.i) x.i = ++mx; }); };
-  idfix(s.rc); idfix(s.gl); idfix(s.qk);
+  s.db = (Array.isArray(p.db) ? p.db : []).filter((x) => x && +x.t > 0 && (x.w === 'me' || x.w === 'them')).map((x) => ({ i: +x.i || 0, w: x.w, p: String(x.p || '').slice(0, 30), t: +x.t, mo: Math.max(0, +x.mo || 0), dd: Math.min(28, Math.max(0, +x.dd || 0)), n: String(x.n || '').slice(0, 40), py: (Array.isArray(x.py) ? x.py : []).filter((y) => y && +y.a > 0).map((y) => ({ m: String(y.m || ''), d: +y.d || 1, a: +y.a })).slice(-300) }));
+  s.th = p.th === 'dark' || p.th === 'light' ? p.th : 'auto';
+  idfix(s.rc); idfix(s.gl); idfix(s.qk); idfix(s.db);
   s.nx = Math.max(+p.nx || 1, s.e.reduce((m, x) => Math.max(m, x.i), 0) + 1);
   return s;
 }
@@ -100,6 +102,70 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); inst
 window.addEventListener('appinstalled', () => { installEv = null; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
+const IC = {
+  home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
+  list: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  wallet: '<path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 7l2-3h12"/><path d="M16 13h3"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  food: '<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 2-3 5-3 8h3v10"/>',
+  move: '<path d="M3 17h18M3 13l2-6h14l2 6v4H3z"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/>',
+  bills: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  study: '<path d="M4 19V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2"/><path d="M4 19a2 2 0 0 0 2 2h13"/>',
+  fun: '<path d="M12 2l3 7 7 .5-5 5 1.5 7.5-6.5-4-6.5 4L7 14.5l-5-5L9 9z"/>',
+  other: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
+  save: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',
+  in: '<path d="M12 4v14M6 12l6 6 6-6"/>',
+  print: '<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>'
+};
+const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || IC.other}</svg>`;
+let toastT = null;
+function toast(t) { const el = $('#toast'); if (!el) return; el.textContent = t; el.className = 'toast show'; clearTimeout(toastT); toastT = setTimeout(() => { el.className = 'toast'; }, 3200); }
+function applyTheme() {
+  const t = store.th || 'auto';
+  try { localStorage.setItem('fulusi.th', t); } catch (e) {}
+  document.documentElement.setAttribute('data-theme', t);
+}
+try { const t0 = localStorage.getItem('fulusi.th'); if (t0) document.documentElement.setAttribute('data-theme', t0); } catch (e) {}
+
+/* ---- quick-add sheet ---- */
+let sh = null;
+function openSheet() { sh = { kind: 'o', cat: 'food', goal: 0, yest: false, amt: '', note: '' }; drawSheet(); setTimeout(() => { const a = $('#samt'); if (a) a.focus(); }, 60); }
+function closeSheet() { sh = null; drawSheet(); }
+function keepSheet() { if (!sh) return; const a = $('#samt'), n = $('#snote'); if (a) sh.amt = a.value; if (n) sh.note = n.value; }
+function drawSheet() {
+  const el = $('#sheet'); if (!el) return;
+  if (!sh) { el.innerHTML = ''; document.body.classList.remove('lock'); return; }
+  document.body.classList.add('lock');
+  const goalChips = sh.kind === 'o' && sh.cat === 'save' && store.gl.length ? `<label>على أنهي هدف؟</label>${chipsHtml('sgoal', store.gl.map((g) => [g.i, g.n]), sh.goal || store.gl[0].i)}` : '';
+  el.innerHTML = `<div class="scrim" id="scrim"></div><div class="sheet" role="dialog" aria-label="تسجيل حركة"><div class="grab"></div>
+  <div class="seg">${[['o', 'مصروف'], ['i', 'دخل']].map(([v, l]) => `<button type="button" class="${sh.kind === v ? 'on' : ''}" data-sk="${v}">${l}</button>`).join('')}</div>
+  <div class="amtbox"><input id="samt" class="amt" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(sh.amt)}"><span>جنيه</span></div>
+  ${sh.kind === 'o' ? `<div class="cgrid">${CATS.map((c) => `<button type="button" class="cbtn ${c.v === sh.cat ? 'on' : ''}" data-sc="${c.v}">${ic(c.v)}<span>${c.l}</span></button>`).join('')}</div>` : ''}
+  ${goalChips}
+  <input id="snote" type="text" maxlength="30" autocomplete="off" placeholder="ملاحظة (اختياري)" value="${esc(sh.note)}">
+  <div class="chips" style="margin-top:10px"><button type="button" class="chip ${sh.yest ? '' : 'on'}" data-sd="0">النهارده</button><button type="button" class="chip ${sh.yest ? 'on' : ''}" data-sd="1">امبارح</button></div>
+  <button class="btn big2" id="ssave" type="button">سجّل ${sh.kind === 'i' ? 'الدخل' : sh.cat === 'save' ? 'الادخار' : 'المصروف'}</button>
+  <div class="srow">${sh.kind === 'o' && sh.cat !== 'save' ? '<button class="btn ghost" id="sqk" type="button">احفظه كزر سريع</button>' : '<span></span>'}<button class="btn ghost" id="sx" type="button">إلغاء</button></div>
+  <p class="msg bad" id="smsg2"></p></div>`;
+  $('#scrim').onclick = closeSheet; $('#sx').onclick = closeSheet;
+  document.querySelectorAll('[data-sk]').forEach((b) => b.onclick = () => { keepSheet(); sh.kind = b.dataset.sk; drawSheet(); });
+  document.querySelectorAll('[data-sc]').forEach((b) => b.onclick = () => { keepSheet(); sh.cat = b.dataset.sc; drawSheet(); });
+  document.querySelectorAll('[data-sd]').forEach((b) => b.onclick = () => { keepSheet(); sh.yest = b.dataset.sd === '1'; drawSheet(); });
+  document.querySelectorAll('[data-chips=sgoal] .chip').forEach((b) => b.onclick = () => { keepSheet(); sh.goal = +b.dataset.v; drawSheet(); });
+  const q = $('#sqk'); if (q) q.onclick = () => { keepSheet(); const a = num(sh.amt), n = sh.note.trim().slice(0, 20); if (!a || !n) { $('#smsg2').textContent = 'اكتب المبلغ واسم في الملاحظة الأول.'; return; } const c = sh.cat; sh = null; drawSheet(); toast('اتحفظ زر سريع: ' + n); save({ ...store, qk: [...store.qk, { i: nid(store.qk), l: n, c, a }] }); };
+  $('#ssave').onclick = () => {
+    keepSheet(); const a = num(sh.amt); if (!a) { $('#smsg2').textContent = 'اكتب مبلغ أكبر من صفر.'; return; }
+    let d = now.getDate(), m = THIS; if (sh.yest) { const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1); m = mkey(y); d = y.getDate(); }
+    const e = { i: store.nx, m, d, k: sh.kind, c: sh.kind === 'i' ? 'in' : sh.cat, a, n: sh.note.trim().slice(0, 30) };
+    if (sh.kind === 'o' && sh.cat === 'save' && store.gl.length) e.g = store.gl.some((g) => g.i === sh.goal) ? sh.goal : store.gl[0].i;
+    toast('اتسجل ✓' + (e.k === 'o' ? budgetNote(e.c) : '')); sh = null; drawSheet();
+    save({ ...store, e: [...store.e, e], nx: store.nx + 1 });
+  };
+}
+
 /* ---------- views ---------- */
 function authView() {
   const up = authMode === 'up';
@@ -136,13 +202,15 @@ function authMsg(e) {
   return 'حصلت مشكلة، جرب تاني.';
 }
 
+const TABS = [['home', 'الرئيسية', 'home'], ['log', 'الحركات', 'list'], ['debts', 'الديون', 'wallet'], ['reports', 'التقارير', 'chart'], ['settings', 'إعدادات', 'sliders']];
 function shell(body) {
   const s = stats(THIS);
-  const tabs = [['home', 'الرئيسية'], ['log', 'الحركات'], ['reports', 'التقارير'], ['settings', 'إعدادات']];
-  app.innerHTML = `<div class="wrap"><div class="top"><div><h1>فلوسي</h1><p class="fact">${s.total > 0 ? 'المتبقي ' + fmt(s.left) : 'ابدأ بدخلك الشهري'}</p></div><div style="text-align:end"><button class="btn ghost" id="out" type="button">خروج</button><div class="status" id="status">${esc(syncState)}</div></div></div>
-  <nav>${tabs.map(([k, l]) => `<a href="#${k}" class="${tab === k ? 'on' : ''}">${l}</a>`).join('')}</nav>${body}
-  <div class="note">${esc(user.email)} · بياناتك متخزنة على حسابك وبتتزامن بين أجهزتك.</div></div>`;
+  app.innerHTML = `<div class="wrap"><div class="top"><div><h1>فلوسي</h1><p class="fact">${s.total > 0 ? 'المتبقي ' + fmt(s.left) : 'ابدأ بدخلك الشهري'}</p></div><div style="text-align:end"><button class="btn ghost" id="out" type="button">خروج</button><div class="status" id="status">${esc(syncState)}</div></div></div>${body}
+  <div class="note">${esc(user.email)} · بياناتك متخزنة على حسابك وبتتزامن بين أجهزتك.</div></div>
+  <nav class="tabbar">${TABS.map(([k, l, i]) => `<a href="#${k}" class="${tab === k ? 'on' : ''}">${ic(i)}<span>${l}</span></a>`).join('')}</nav>
+  <button class="fab" id="fab" type="button" aria-label="سجّل حركة">${ic('plus')}</button>`;
   $('#out').onclick = () => signOut(auth);
+  $('#fab').onclick = openSheet;
 }
 const chipsHtml = (name, opts, val) => `<div class="chips" data-chips="${name}">${opts.map(([v, l]) => `<button type="button" class="chip ${v === val ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div>`;
 function monthPicker() {
@@ -152,46 +220,73 @@ function monthPicker() {
 }
 function bindMonth() { document.querySelectorAll('[data-chips=month] .chip').forEach((b) => b.onclick = () => { viewMonth = b.dataset.v; render(); }); }
 
-let form = { kind: 'o', cat: 'food' };
 function homeView() {
   const s = stats(THIS);
   const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), left = dim - now.getDate() + 1;
   const need = s.total * store.np / 100, want = s.total * (100 - store.np - store.sp) / 100, sg = s.total * store.sp / 100;
   const r = (n, name, detail, val, good) => `<div class="row"><div><b>${n}. ${name}</b><small>${detail}</small></div><span class="${good ? 'ok' : 'bad'}">${val}</span></div>`;
-  shell(`${s.total === 0 ? '<div class="warn"><b>ابدأ من هنا</b><br>اكتب دخلك الشهري في «إعدادات»، وبعدها سجّل مصروفك من هنا.</div>' : ''}
+  const due = store.db.filter((x) => x.mo > 0 && debtRem(x) > 0 && !x.py.some((p) => p.m === THIS)).filter((x) => !x.dd || now.getDate() >= x.dd - 3);
+  const recent = [...s.mine].sort((a, b) => b.d - a.d || b.i - a.i).slice(0, 4);
+  shell(`${s.total === 0 ? '<div class="warn"><b>ابدأ من هنا</b><br>اكتب دخلك الشهري في «إعدادات»، وبعدها سجّل مصروفك بزر +.</div>' : ''}
+  <button class="hero" id="heroadd" type="button">${ic('plus')}<span>سجّل مصروف</span></button>
+  ${store.qk.length ? `<div class="chips qk">${store.qk.map((q) => `<button type="button" class="chip" data-qk="${q.i}">${ic(q.c)}<span>${esc(q.l)} · ${fmt(q.a)}</span></button>`).join('')}</div>` : ''}
   <section><p class="eyebrow">${mname(THIS)}</p><h2>وضعك دلوقتي</h2>
   <div class="facts"><div><span>إجمالي الدخل</span><b>${fmt(s.total)}</b></div><div><span>مصروف</span><b>${fmt(s.spent)}</b></div><div><span>ادخرته</span><b>${fmt(s.sv)}</b></div><div><span>المتبقي</span><b>${fmt(s.left)}</b></div><div><span>تصرف في اليوم (${left} يوم باقي)</span><b>${fmt(Math.max(0, s.left) / left)}</b></div></div>
   ${s.left < 0 ? `<div class="warn"><b>عديت دخلك</b><br>مصروفك وادخارك أكتر من دخل الشهر بـ ${fmt(-s.left)}.</div>` : ''}</section>
-  ${(() => { const bad = budgetRows(THIS).filter((r) => r.pct >= 80); return bad.length ? `<div class="warn">${bad.map((r) => `<b>${r.pct >= 100 ? 'عديت' : 'قربت من'} ميزانية ${esc(r.l)}</b>: ${fmt(r.used)} من ${fmt(r.lim)} (${Math.round(r.pct)}٪)`).join('<br>')}</div>` : ''; })()}
-  ${budgetRows(THIS).length ? `<section><p class="eyebrow">ميزانية الشهر</p><h2>كل بند</h2><div class="card">${budgetRows(THIS).map((r) => `<div class="hb"><div class="t"><span>${esc(r.l)}</span><b>${fmt(r.used)} / ${fmt(r.lim)}</b></div><div class="b"><i style="width:${Math.min(100, Math.max(2, r.pct))}%;background:${r.pct >= 100 ? '#d33a45' : r.pct >= 80 ? '#e0a030' : '#73a89a'}"></i></div></div>`).join('')}</div></section>` : ''}
+  ${(() => { const bad = budgetRows(THIS).filter((x) => x.pct >= 80); return bad.length ? `<div class="warn">${bad.map((x) => `<b>${x.pct >= 100 ? 'عديت' : 'قربت من'} ميزانية ${esc(x.l)}</b>: ${fmt(x.used)} من ${fmt(x.lim)} (${Math.round(x.pct)}٪)`).join('<br>')}</div>` : ''; })()}
+  ${due.length ? `<div class="warn">${due.map((x) => `<b>قسط ${x.w === 'me' ? 'عليك' : 'ليك'}: ${esc(x.p)}</b> ${fmt(x.mo)}${x.dd ? ' يوم ' + x.dd : ''}`).join('<br>')}<br><a href="#debts">افتح الديون</a></div>` : ''}
+  ${recent.length ? `<section><p class="eyebrow">آخر حركاتك</p><h2>الأخيرة</h2>${recent.map((x) => `<div class="row"><div class="ri"><span class="ico">${ic(x.k === 'i' ? 'in' : x.c)}</span><div><b>${esc(catLabel(x.c))}${x.n ? ' · ' + esc(x.n) : ''}</b><small>يوم ${x.d}</small></div></div><b class="${x.k === 'i' ? 'ok' : ''}">${x.k === 'i' ? '+' : '-'}${fmt(x.a)}</b></div>`).join('')}</section>` : ''}
+  ${budgetRows(THIS).length ? `<section><p class="eyebrow">ميزانية الشهر</p><h2>كل بند</h2><div class="card">${budgetRows(THIS).map((x) => `<div class="hb"><div class="t"><span>${esc(x.l)}</span><b>${fmt(x.used)} / ${fmt(x.lim)}</b></div><div class="b"><i style="width:${Math.min(100, Math.max(2, x.pct))}%;background:${x.pct >= 100 ? '#d33a45' : x.pct >= 80 ? '#e0a030' : '#73a89a'}"></i></div></div>`).join('')}</div></section>` : ''}
   ${store.gl.length ? `<section><p class="eyebrow">أهدافك</p><h2>الادخار</h2><div class="card">${store.gl.map((g, ix) => { const sv = goalSaved(g, ix), p = Math.min(100, sv / g.t * 100); return `<div class="hb"><div class="t"><span>${esc(g.n)}</span><b>${fmt(sv)} / ${fmt(g.t)} (${Math.round(p)}٪)</b></div><div class="b"><i style="width:${Math.max(2, p)}%"></i></div></div>`; }).join('')}</div></section>` : ''}
-  ${store.qk.length ? `<section><p class="eyebrow">بضغطة واحدة</p><h2>تسجيل سريع</h2><div class="chips">${store.qk.map((q) => `<button type="button" class="chip" data-qk="${q.i}">${esc(q.l)} · ${fmt(q.a)}</button>`).join('')}</div></section>` : ''}
   ${s.total > 0 ? `<section><p class="eyebrow">الحدود المقترحة</p><h2>ضروريات ورغبات وادخار</h2>
   ${r(1, `ضروريات (${store.np}٪)`, `الحد ${fmt(need)}، صرفت ${fmt(s.bucket('need'))}`, fmt(need - s.bucket('need')), s.bucket('need') <= need)}
   ${r(2, `رغبات (${100 - store.np - store.sp}٪)`, `الحد ${fmt(want)}، صرفت ${fmt(s.bucket('want'))}`, fmt(want - s.bucket('want')), s.bucket('want') <= want)}
   ${r(3, `ادخار (${store.sp}٪)`, `الهدف ${fmt(sg)}، ادخرت ${fmt(s.bucket('save'))}`, fmt(s.bucket('save')), s.bucket('save') >= sg)}
-  <p class="sub" style="font-size:13px">الرقم على الشمال هو المتبقي من الحد. غيّر النسب من «إعدادات».</p></section>` : ''}
-  <section><p class="eyebrow">سجّل في ثواني</p><h2>حركة جديدة</h2>
-  <label>النوع</label>${chipsHtml('kind', [['o', 'مصروف'], ['i', 'دخل إضافي']], form.kind)}
-  ${form.kind === 'o' ? `<label>التصنيف</label>${chipsHtml('cat', CATS.map((c) => [c.v, c.l]), form.cat)}` : ''}
-  ${form.kind === 'o' && form.cat === 'save' && store.gl.length ? `<label>على أنهي هدف؟</label>${chipsHtml('goal', store.gl.map((g) => [g.i, g.n]), form.goal || store.gl[0].i)}` : ''}
-  <label for="amt">المبلغ (جنيه)</label><input id="amt" type="text" inputmode="decimal" autocomplete="off">
-  <label for="note">ملاحظة (اختياري)</label><input id="note" type="text" maxlength="30" autocomplete="off">
-  <label for="day">يوم من الشهر (اختياري، الافتراضي النهارده ${now.getDate()})</label><input id="day" type="text" inputmode="numeric" autocomplete="off">
-  <button class="btn" id="add" type="button">${form.kind === 'i' ? 'سجّل دخل' : form.cat === 'save' ? 'سجّل ادخار' : 'سجّل مصروف'}</button><button class="btn ghost" id="addqk" type="button">احفظه كزر سريع</button><p class="msg" id="msg">${esc(flash)}</p></section>`);
-  document.querySelectorAll('[data-qk]').forEach((b) => b.onclick = () => { const q = store.qk.find((x) => x.i === +b.dataset.qk); if (!q) return; const e = { i: store.nx, m: THIS, d: now.getDate(), k: 'o', c: q.c, a: q.a, n: q.l.slice(0, 30) }; flash = 'اتسجل ' + q.l + ' ✓' + budgetNote(q.c); save({ ...store, e: [...store.e, e], nx: store.nx + 1 }); });
-  document.querySelectorAll('[data-chips=goal] .chip').forEach((b) => b.onclick = () => { form.goal = +b.dataset.v; render(); });
-  $('#addqk').onclick = () => { const a = num($('#amt').value), n = $('#note').value.trim().slice(0, 20); const m = $('#msg'); if (form.kind !== 'o' || form.cat === 'save') { m.textContent = 'الزر السريع للمصروفات بس.'; return; } if (!a || !n) { m.textContent = 'اكتب المبلغ واسم في الملاحظة الأول.'; return; } flash = 'اتحفظ زر سريع: ' + n + ' ✓'; save({ ...store, qk: [...store.qk, { i: nid(store.qk), l: n, c: form.cat, a }] }); };
-  document.querySelectorAll('[data-chips=kind] .chip').forEach((b) => b.onclick = () => { form.kind = b.dataset.v; flash = ''; render(); });
-  document.querySelectorAll('[data-chips=cat] .chip').forEach((b) => b.onclick = () => { form.cat = b.dataset.v; flash = ''; render(); });
-  $('#add').onclick = () => {
-    const a = num($('#amt').value); const m = $('#msg');
-    if (!a) { m.textContent = 'اكتب مبلغ أكبر من صفر.'; return; }
-    let d = now.getDate(); const dv = $('#day').value.trim();
-    if (dv) { const v = parseInt(digits(dv), 10); if (!(v >= 1 && v <= now.getDate())) { m.textContent = 'اليوم لازم يكون من 1 لـ ' + now.getDate() + '.'; return; } d = v; }
-    const e = { i: store.nx, m: THIS, d, k: form.kind, c: form.kind === 'i' ? 'in' : form.cat, a, n: $('#note').value.trim().slice(0, 30) };
-    if (form.kind === 'o' && form.cat === 'save' && store.gl.length) e.g = store.gl.some((g) => g.i === form.goal) ? form.goal : store.gl[0].i;
-    flash = 'اتسجل ✓' + (e.k === 'o' ? budgetNote(e.c) : ''); save({ ...store, e: [...store.e, e], nx: store.nx + 1 });
+  <p class="sub" style="font-size:13px">الرقم على الشمال هو المتبقي من الحد. غيّر النسب من «إعدادات».</p></section>` : ''}`);
+  $('#heroadd').onclick = openSheet;
+  document.querySelectorAll('[data-qk]').forEach((b) => b.onclick = () => { const q = store.qk.find((x) => x.i === +b.dataset.qk); if (!q) return; const e = { i: store.nx, m: THIS, d: now.getDate(), k: 'o', c: q.c, a: q.a, n: q.l.slice(0, 30) }; toast('اتسجل ' + q.l + ' ✓' + budgetNote(q.c)); save({ ...store, e: [...store.e, e], nx: store.nx + 1 }); });
+}
+
+const debtPaid = (x) => x.py.reduce((t, p) => t + p.a, 0);
+const debtRem = (x) => Math.max(0, x.t - debtPaid(x));
+let dform = { w: 'me' }, payOpen = null, dmsg = '', delDebt = null;
+function debtsView() {
+  const me = store.db.filter((x) => x.w === 'me'), th = store.db.filter((x) => x.w === 'them');
+  const sum = (a) => a.reduce((t, x) => t + debtRem(x), 0);
+  const card = (x) => { const pd = debtPaid(x), rem = debtRem(x), p = Math.min(100, pd / x.t * 100), done = rem === 0;
+    return `<div class="card debt"><div class="t2"><b>${esc(x.p)}</b><span class="${x.w === 'me' ? 'bad' : 'ok'}">${done ? 'تم السداد ✓' : 'باقي ' + fmt(rem)}</span></div>
+    <small class="sub">${x.w === 'me' ? 'عليك' : 'ليك'} · الإجمالي ${fmt(x.t)}${x.mo ? ' · قسط ' + fmt(x.mo) + (x.dd ? ' يوم ' + x.dd : '') : ''}${x.n ? ' · ' + esc(x.n) : ''}</small>
+    <div class="hb"><div class="b"><i style="width:${Math.max(2, p)}%;background:${x.w === 'me' ? '#d33a45' : '#73a89a'}"></i></div><div class="t"><span>${x.w === 'me' ? 'اتدفع' : 'اتسدد'} ${fmt(pd)}</span><span>${Math.round(p)}٪</span></div></div>
+    ${payOpen === x.i ? `<label for="pa">${x.w === 'me' ? 'المبلغ اللي دفعته' : 'المبلغ اللي استلمته'}</label><input id="pa" type="text" inputmode="decimal" value="${x.mo ? Math.min(x.mo, rem) : rem}"><div class="chips" style="margin-top:8px"><button type="button" class="chip on" id="plog">${x.w === 'me' ? 'يتسجل كمصروف' : 'يتسجل كدخل'}</button></div><button class="btn" id="pgo" type="button">تأكيد</button> <button class="btn ghost" id="pno" type="button">إلغاء</button>` : `<div class="srow2">${done ? '' : `<button class="btn sec" data-pay="${x.i}" type="button">${x.w === 'me' ? 'سجّل دفعة' : 'سجّل استلام'}</button>`}<button class="btn ghost" data-ddel="${x.i}" type="button">${delDebt === x.i ? 'تأكيد الحذف' : 'حذف'}</button></div>`}</div>`; };
+  shell(`<section><p class="eyebrow">اللي عليك واللي ليك</p><h2>الديون والأقساط</h2>
+  <div class="facts"><div><span>باقي عليك</span><b class="bad">${fmt(sum(me))}</b></div><div><span>باقي ليك</span><b class="ok">${fmt(sum(th))}</b></div></div></section>
+  ${store.db.length ? `<section>${store.db.map(card).join('')}</section>` : '<div class="warn"><b>مفيش ديون مسجلة</b><br>ضيف دين أو قسط من تحت.</div>'}
+  <section><p class="eyebrow">جديد</p><h2>إضافة دين أو قسط</h2>
+  ${chipsHtml('dw', [['me', 'عليّ'], ['them', 'ليّا']], dform.w)}
+  <label for="dp">${dform.w === 'me' ? 'لمين؟ (اسم الشخص أو الجهة)' : 'مين عليه؟'}</label><input id="dp" type="text" maxlength="30">
+  <label for="dt">المبلغ الكلي (جنيه)</label><input id="dt" type="text" inputmode="decimal">
+  <label for="dm">القسط الشهري (اختياري)</label><input id="dm" type="text" inputmode="decimal">
+  <label for="dd">يوم القسط من الشهر (اختياري، 1 لـ 28)</label><input id="dd" type="text" inputmode="numeric">
+  <label for="dn">ملاحظة (اختياري)</label><input id="dn" type="text" maxlength="40">
+  <button class="btn" id="dadd" type="button">إضافة</button><p class="msg" id="dmsg">${esc(dmsg)}</p></section>`);
+  document.querySelectorAll('[data-chips=dw] .chip').forEach((b) => b.onclick = () => { dform.w = b.dataset.v; dmsg = ''; render(); });
+  document.querySelectorAll('[data-pay]').forEach((b) => b.onclick = () => { payOpen = +b.dataset.pay; render(); });
+  document.querySelectorAll('[data-ddel]').forEach((b) => b.onclick = () => { const id = +b.dataset.ddel; if (delDebt === id) { delDebt = null; save({ ...store, db: store.db.filter((x) => x.i !== id) }); } else { delDebt = id; render(); } });
+  const lg = $('#plog'); if (lg) lg.onclick = () => lg.classList.toggle('on');
+  const no = $('#pno'); if (no) no.onclick = () => { payOpen = null; render(); };
+  const go = $('#pgo'); if (go) go.onclick = () => {
+    const a = num($('#pa').value); if (!a) return; const x = store.db.find((y) => y.i === payOpen); if (!x) return;
+    const amt = Math.min(a, debtRem(x)) || a, logIt = lg.classList.contains('on');
+    const db = store.db.map((y) => y.i === x.i ? { ...y, py: [...y.py, { m: THIS, d: now.getDate(), a: amt }] } : y);
+    let e = store.e, nx = store.nx;
+    if (logIt) { e = [...e, { i: nx, m: THIS, d: now.getDate(), k: x.w === 'me' ? 'o' : 'i', c: x.w === 'me' ? 'other' : 'in', a: amt, n: ((x.w === 'me' ? 'قسط ' : 'استلام ') + x.p).slice(0, 30) }]; nx++; }
+    payOpen = null; toast('اتسجلت الدفعة ✓'); save({ ...store, db, e, nx });
+  };
+  $('#dadd').onclick = () => {
+    const p = $('#dp').value.trim().slice(0, 30), t = num($('#dt').value), mo = num($('#dm').value), ddv = $('#dd').value.trim(), dd = ddv ? parseInt(digits(ddv), 10) : 0;
+    if (!p || !t) { $('#dmsg').textContent = 'اكتب الاسم والمبلغ الكلي.'; return; }
+    if (ddv && !(dd >= 1 && dd <= 28)) { $('#dmsg').textContent = 'اليوم من 1 لـ 28.'; return; }
+    dmsg = 'اتضاف ✓'; save({ ...store, db: [...store.db, { i: nid(store.db), w: dform.w, p, t, mo: Math.min(mo, t), dd, n: $('#dn').value.trim().slice(0, 40), py: [] }] });
   };
 }
 
@@ -200,7 +295,7 @@ function logView() {
   const s = stats(viewMonth);
   const list = [...s.mine].sort((a, b) => b.d - a.d || b.i - a.i);
   shell(`<section><p class="eyebrow">${mname(viewMonth)}</p><h2>كل حركاتك</h2>${monthPicker()}
-  ${list.length === 0 ? '<p class="sub">مفيش حركات في الشهر ده.</p>' : list.map((x) => `<div class="row"><div><b>${esc(catLabel(x.c))}${x.n ? ' · ' + esc(x.n) : ''}</b><small>يوم ${x.d}</small></div><div style="text-align:end"><b class="${x.k === 'i' ? 'ok' : ''}">${x.k === 'i' ? '+' : '-'}${fmt(x.a)}</b><br><button class="btn ghost" data-del="${x.i}" type="button">${delId === x.i ? 'تأكيد الحذف' : 'حذف'}</button></div></div>`).join('')}
+  ${list.length === 0 ? '<p class="sub">مفيش حركات في الشهر ده.</p>' : list.map((x) => `<div class="row"><div class="ri"><span class="ico">${ic(x.k === 'i' ? 'in' : x.c)}</span><div><b>${esc(catLabel(x.c))}${x.n ? ' · ' + esc(x.n) : ''}</b><small>يوم ${x.d}</small></div></div><div style="text-align:end"><b class="${x.k === 'i' ? 'ok' : ''}">${x.k === 'i' ? '+' : '-'}${fmt(x.a)}</b><br><button class="btn ghost" data-del="${x.i}" type="button">${delId === x.i ? 'تأكيد الحذف' : 'حذف'}</button></div></div>`).join('')}
   <p class="sub" style="font-size:13px">${list.length} حركة في الشهر ده.</p></section>`);
   bindMonth();
   document.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => { const id = +b.dataset.del; if (delId === id) { delId = null; save({ ...store, e: store.e.filter((x) => x.i !== id) }); } else { delId = id; render(); } });
@@ -214,7 +309,31 @@ function lineSvg(pts, limit) {
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="المصروف المتراكم يوم بيوم"><line x1="${p}" x2="${W - p}" y1="${H - p}" y2="${H - p}" stroke="#eae9ea"/>${lim}<path d="${path}" fill="none" stroke="#73a89a" stroke-width="2.5" stroke-linejoin="round"/><text x="${p}" y="${H - 6}" font-size="10" fill="#8d8688">يوم 1</text><text x="${W - p}" y="${H - 6}" font-size="10" fill="#8d8688" text-anchor="end">يوم ${pts.length}</text><text x="${X(pts.length - 1)}" y="${Y(pts[pts.length - 1].y) - 6}" font-size="11" font-weight="700" fill="#251f21" text-anchor="end">${fmt(pts[pts.length - 1].y)}</text></svg>`;
 }
 const hbars = (rows) => { const mx = Math.max(...rows.map((r) => r.v), 1); return rows.map((r) => `<div class="hb"><div class="t"><span>${esc(r.l)}</span><b>${fmt(r.v)}</b></div><div class="b"><i style="width:${Math.max(3, r.v / mx * 100)}%"></i></div></div>`).join(''); };
+const segHtml = () => `<div class="seg" style="margin-top:14px">${[['charts', 'الرسوم'], ['month', 'تقرير الشهر']].map(([v, l]) => `<button type="button" class="${rtab === v ? 'on' : ''}" data-rt="${v}">${l}</button>`).join('')}</div>`;
+const bindSeg = () => document.querySelectorAll('[data-rt]').forEach((b) => b.onclick = () => { rtab = b.dataset.rt; render(); });
+let rtab = 'charts';
+function monthReport() {
+  const s = stats(viewMonth), y = +viewMonth.slice(0, 4), mo = +viewMonth.slice(5);
+  const pk = mkey(new Date(y, mo - 2, 1)), ps = stats(pk);
+  const dim = new Date(y, mo, 0).getDate(), days = viewMonth === THIS ? now.getDate() : dim;
+  const diff = ps.spent > 0 ? Math.round((s.spent - ps.spent) / ps.spent * 100) : null;
+  const cats = CATS.filter((c) => c.v !== 'save').map((c) => ({ c: c.v, l: c.l, v: s.byCat(c.v) })).filter((c) => c.v > 0).sort((a, b) => b.v - a.v);
+  const big = s.outs.filter((x) => x.c !== 'save').sort((a, b) => b.a - a.a).slice(0, 3);
+  const br = budgetRows(viewMonth), left = s.left;
+  return `<div class="report"><section><p class="eyebrow">تقرير شهري</p><h2>${mname(viewMonth)}</h2>${monthPicker()}</section>
+  ${s.mine.length === 0 && !store.inc ? '<div class="warn">مفيش بيانات للشهر ده.</div>' : `
+  <div class="card"><div class="facts"><div><span>إجمالي الدخل</span><b>${fmt(s.total)}</b></div><div><span>المصروف</span><b>${fmt(s.spent)}</b></div><div><span>الادخار</span><b>${fmt(s.sv)}</b></div><div><span>المتبقي</span><b class="${left < 0 ? 'bad' : 'ok'}">${fmt(left)}</b></div><div><span>متوسط المصروف في اليوم</span><b>${fmt(s.spent / Math.max(1, days))}</b></div><div><span>عدد الحركات</span><b>${s.mine.length}</b></div></div>
+  <p class="sub">${diff === null ? 'مفيش شهر قبله للمقارنة.' : diff > 0 ? 'صرفت أكتر من الشهر اللي فات بـ ' + diff + '٪ (' + fmt(s.spent - ps.spent) + ').' : diff < 0 ? 'صرفت أقل من الشهر اللي فات بـ ' + (-diff) + '٪ (' + fmt(ps.spent - s.spent) + ').' : 'نفس مصروف الشهر اللي فات.'}</p></div>
+  ${cats.length ? `<section><h2>راح فين</h2><div class="card">${hbars(cats)}</div></section>` : ''}
+  ${big.length ? `<section><h2>أكبر مصاريف</h2>${big.map((x) => `<div class="row"><div class="ri"><span class="ico">${ic(x.c)}</span><div><b>${esc(catLabel(x.c))}${x.n ? ' · ' + esc(x.n) : ''}</b><small>يوم ${x.d}</small></div></div><b>${fmt(x.a)}</b></div>`).join('')}</section>` : ''}
+  ${br.length ? `<section><h2>الميزانية</h2>${br.map((x) => `<div class="row"><div><b>${esc(x.l)}</b><small>${fmt(x.used)} من ${fmt(x.lim)}</small></div><span class="${x.pct > 100 ? 'bad' : 'ok'}">${x.pct > 100 ? 'عدّيت بـ ' + fmt(x.used - x.lim) : 'باقي ' + fmt(x.lim - x.used)}</span></div>`).join('')}</section>` : ''}
+  ${store.gl.length ? `<section><h2>أهداف الادخار</h2>${store.gl.map((g, ix) => { const sv = goalSaved(g, ix); return `<div class="row"><div><b>${esc(g.n)}</b><small>${fmt(sv)} من ${fmt(g.t)}</small></div><b>${Math.min(100, Math.round(sv / g.t * 100))}٪</b></div>`; }).join('')}</section>` : ''}
+  ${store.db.length ? `<section><h2>الديون</h2>${store.db.map((x) => `<div class="row"><div><b>${esc(x.p)}</b><small>${x.w === 'me' ? 'عليك' : 'ليك'} · الإجمالي ${fmt(x.t)}</small></div><b class="${x.w === 'me' ? 'bad' : 'ok'}">باقي ${fmt(debtRem(x))}</b></div>`).join('')}</section>` : ''}`}
+  <div class="noprint"><button class="btn" id="pdf" type="button">${ic('print')} حفظ كـ PDF / طباعة</button><p class="sub" style="font-size:13px">هيفتح نافذة الطباعة، اختار «حفظ كـ PDF».</p></div></div>`;
+}
+
 function reportsView() {
+  if (rtab === 'month') { shell(segHtml() + monthReport()); bindSeg(); bindMonth(); $('#pdf').onclick = () => window.print(); return; }
   const s = stats(viewMonth), isNow = viewMonth === THIS;
   const last = isNow ? now.getDate() : new Date(+viewMonth.slice(0, 4), +viewMonth.slice(5), 0).getDate();
   let run = 0; const pts = Array.from({ length: last }, (_, k) => { run += s.outs.filter((x) => x.d === k + 1 && x.c !== 'save').reduce((t, x) => t + x.a, 0); return { y: run }; });
@@ -223,13 +342,13 @@ function reportsView() {
   const tot = s.spent + s.sv;
   const parts = tot > 0 ? [['ضروريات', s.bucket('need'), '#6f5f62'], ['رغبات', s.bucket('want'), '#a99b99'], ['ادخار', s.bucket('save'), '#73a89a']] : [];
   const months = Array.from(new Set(store.e.map((x) => x.m))).sort().slice(-6).map((m) => ({ l: mname(m), v: stats(m).spent }));
-  shell(`<section><p class="eyebrow">اختار الشهر</p><h2>التقارير</h2>${monthPicker()}<p class="sub">${mname(viewMonth)}</p></section>
+  shell(`${segHtml()}<section><p class="eyebrow">اختار الشهر</p><h2>التقارير</h2>${monthPicker()}<p class="sub">${mname(viewMonth)}</p></section>
   ${s.outs.length === 0 ? '<div class="warn"><b>مفيش بيانات</b><br>سجّل كام مصروف الأول وهتظهر الرسوم هنا.</div>' : `
   ${pts.length >= 2 ? `<section><p class="eyebrow">تراكمي</p><h2>مصروفك يوم بيوم</h2><div class="card">${lineSvg(pts, limit)}</div>${limit > 0 ? `<p class="sub" style="font-size:13px">الخط الأحمر هو حد المصروف بعد استقطاع هدف الادخار.</p>` : ''}</section>` : ''}
   ${parts.length ? `<section><p class="eyebrow">النسب الفعلية</p><h2>توزيع فلوسك</h2><div class="card"><div class="bar">${parts.map(([l, v, c]) => `<i style="width:${v / tot * 100}%;background:${c}"></i>`).join('')}</div><div class="legend">${parts.map(([l, v, c]) => `<span style="--c:${c}">${l} ${Math.round(v / tot * 100)}٪</span>`).join('')}</div></div></section>` : ''}
   ${cats.length ? `<section><p class="eyebrow">راح فين</p><h2>حسب التصنيف</h2><div class="card">${hbars(cats)}</div></section>` : ''}`}
   ${months.length >= 2 ? `<section><p class="eyebrow">مقارنة</p><h2>الشهور</h2><div class="card">${hbars(months)}</div></section>` : ''}`);
-  bindMonth();
+  bindMonth(); bindSeg();
 }
 
 let confirmImp = false, setMsg = '', rcCat = 'bills';
@@ -262,6 +381,7 @@ function settingsView() {
   <button class="btn sec" id="savegoal" type="button">إضافة هدف</button></section>
   <section><p class="eyebrow">الأزرار السريعة</p><h2>تسجيل بضغطة</h2>
   ${store.qk.length ? store.qk.map((q) => `<div class="row"><div><b>${esc(q.l)} · ${fmt(q.a)}</b><small>${catLabel(q.c)}</small></div><button class="btn ghost" data-qkdel="${q.i}" type="button">حذف</button></div>`).join('') : '<p class="sub" style="font-size:13px">من الرئيسية اكتب مبلغ واسم واضغط «احفظه كزر سريع».</p>'}</section>
+  <section><p class="eyebrow">الشكل</p><h2>الوضع الليلي</h2>${chipsHtml('th', [['auto', 'تلقائي'], ['light', 'فاتح'], ['dark', 'ليلي']], store.th)}</section>
   <section><p class="eyebrow">على موبايلك</p><h2>ثبّت فلوسي كتطبيق</h2>
   ${installEv ? '<button class="btn" id="inst" type="button">تثبيت التطبيق</button>' : '<p class="sub">على أندرويد (كروم): قايمة النقط التلاتة ثم «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».<br>على آيفون (سفاري): زرار المشاركة ثم «إضافة إلى الشاشة الرئيسية».</p>'}</section>
   <p class="msg" id="smsg">${esc(setMsg)}</p>
@@ -283,6 +403,7 @@ function settingsView() {
   document.querySelectorAll('[data-chips=rcat] .chip').forEach((b) => b.onclick = () => { rcCat = b.dataset.v; document.querySelectorAll('[data-chips=rcat] .chip').forEach((x) => x.classList.toggle('on', x === b)); });
   $('#savebg').onclick = () => { const bg = { ...store.bg }; document.querySelectorAll('[data-bg]').forEach((el) => { const v = el.value.trim(); if (v === '') return; const n = num(v); if (n) bg[el.dataset.bg] = n; else delete bg[el.dataset.bg]; }); setMsg = 'اتحفظت الميزانية ✓ (اكتب 0 لمسح حد)'; save({ ...store, bg }); };
   $('#addrc').onclick = () => { const a = num($('#ra').value), n = $('#rn').value.trim().slice(0, 30), d = parseInt(digits($('#rd').value), 10); if (!a || !n || !(d >= 1 && d <= 28)) { $('#smsg').textContent = 'اكتب الاسم والمبلغ ويوم من 1 لـ 28.'; return; } setMsg = 'اتضاف. هيتسجل ' + (d < now.getDate() ? 'من الشهر الجاي' : 'تلقائي') + ' ✓'; save({ ...store, rc: [...store.rc, { i: nid(store.rc), c: rcCat, a, n, d, sm: d < now.getDate() ? mkey(new Date(now.getFullYear(), now.getMonth() + 1, 1)) : THIS }] }); };
+  document.querySelectorAll('[data-chips=th] .chip').forEach((b) => b.onclick = () => save({ ...store, th: b.dataset.v }));
   const ib = $('#inst'); if (ib) ib.onclick = async () => { installEv.prompt(); try { await installEv.userChoice; } catch (e) {} installEv = null; render(); };
   $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(backup); $('#cp').textContent = 'اتنسخ ✓'; } catch (e) { $('#bk').select(); $('#cp').textContent = 'حدد النص وانسخه يدوي'; } };
   $('#doimp').onclick = () => {
@@ -295,11 +416,12 @@ function settingsView() {
 }
 
 function render() {
-  if (!user) return authView();
+  applyTheme();
+  if (!user) { sh = null; drawSheet(); return authView(); }
   if (!loaded) { app.innerHTML = '<p class="boot">جاري تحميل بياناتك...</p>'; return; }
   if (tab === 'log') logView(); else if (tab === 'reports') reportsView(); else if (tab === 'settings') settingsView(); else homeView();
 }
-window.addEventListener('hashchange', () => { tab = location.hash.replace('#', '') || 'home'; flash = ''; setMsg = ''; confirmImp = false; delId = null; render(); scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { tab = location.hash.replace('#', '') || 'home'; flash = ''; setMsg = ''; confirmImp = false; delId = null; payOpen = null; delDebt = null; if (sh) { sh = null; drawSheet(); } render(); scrollTo(0, 0); });
 
 onAuthStateChanged(auth, (u) => {
   if (unsub) { unsub(); unsub = null; }
