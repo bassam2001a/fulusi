@@ -144,7 +144,7 @@ async function save(next) {
   if (!access().ok) { toast(BLOCKMSG); return; }
   store = next; cacheLocal(); render();
   if (!user) return;
-  syncState = 'جاري الحفظ...'; paintStatus();
+  syncState = offNow() ? 'أوفلاين: اتحفظ على جهازك وهيتزامن لما النت يرجع' : 'جاري الحفظ...'; paintStatus();
   try { await setDoc(doc(db, 'users', user.uid), { ...store, updatedAt: Date.now() }); syncState = 'تم الحفظ ومتزامن ✓'; }
   catch (e) { syncState = 'مش متزامن لسه (هيتحفظ لما الإنترنت يرجع)'; }
   paintStatus();
@@ -185,6 +185,11 @@ let installEv = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEv = e; if (user && loaded && tab === 'settings') render(); });
 window.addEventListener('appinstalled', () => { installEv = null; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+function warmCache() { if (!('serviceWorker' in navigator)) return; navigator.serviceWorker.ready.then((reg) => { const urls = [...new Set([...performance.getEntriesByType('resource').map((x) => x.name), location.href.split('#')[0], new URL('index.html', location.href).href, new URL('manifest.webmanifest', location.href).href])].filter((x) => /^https:/.test(x) && !/firestore|googleapis\.com\/(identitytoolkit|v1)|securetoken|firebaseinstallations|fcm/.test(x)); const w = reg.active || navigator.serviceWorker.controller; if (w) w.postMessage({ t: 'warm', urls }); }).catch(() => {}); }
+window.addEventListener('load', () => setTimeout(warmCache, 4000));
+const offNow = () => navigator.onLine === false;
+window.addEventListener('offline', () => { syncState = 'أوفلاين: بيتحفظ على جهازك'; paintStatus(); });
+window.addEventListener('online', () => { syncState = 'رجع النت، بيتزامن...'; paintStatus(); });
 
 const IC = {
   home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
@@ -521,9 +526,15 @@ function adminView() {
   <label for="amg">الرسالة اللي بتظهر لما الاشتراك يخلص</label><input id="amg" type="text" maxlength="120" value="${esc(c.msg || '')}">
   <button class="btn sec" id="asave" type="button">حفظ الإعدادات</button><p class="sub" id="amsg" style="font-size:13px">${esc(admMsg)}</p></section>
   <section><p class="eyebrow">إحصائيات</p><div class="adm-st"><div><b>${cnt.all}</b><small>الكل</small></div><div><b>${cnt.tr}</b><small>تجربة</small></div><div><b>${cnt.ok}</b><small>مشترك/مجاني</small></div><div><b>${cnt.bad}</b><small>منتهي</small></div></div></section>
+  <section><p class="eyebrow">إشعار</p><h2>ابعت إشعار</h2>
+  <label for="bto">لمين</label><select id="bto"><option value="all">كل المستخدمين</option>${rows.map((x) => `<option value="${x.id}">${esc(x.email || x.id.slice(0, 8))}</option>`).join('')}</select>
+  <label for="btt">العنوان</label><input id="btt" type="text" maxlength="60">
+  <label for="btb">الرسالة</label><input id="btb" type="text" maxlength="160">
+  <button class="btn sec" id="bsend" type="button">ابعت</button><p class="sub" style="font-size:13px">بيوصل خلال دقايق لمين فعّل التنبيهات.</p></section>
   <section><p class="eyebrow">المستخدمين</p>${rows.map((x) => { const [t, k] = stTxt(x); return `<div class="adm-u"><div><b dir="ltr">${esc(x.email || x.id.slice(0, 8))}</b><small>سجل ${dfmt(x.start)} · آخر دخول ${dfmt(x.last)} · ${+x.n || 0} مرة</small><span class="tag ${k}">${t}</span></div><div class="adm-a"><button type="button" data-a="m" data-id="${x.id}">اشتراك 30 يوم</button><button type="button" data-a="y" data-id="${x.id}">سنة</button><button type="button" data-a="f" data-id="${x.id}">مجاني</button><button type="button" data-a="e" data-id="${x.id}">+7 تجربة</button><button type="button" data-a="s" data-id="${x.id}">إيقاف</button></div></div>`; }).join('') || '<p class="sub">مفيش مستخدمين لسه.</p>'}</section>`);
   $('#asw').onclick = () => { if (!confirm(c.sub ? 'تقفل وضع الاشتراك؟ الكل هيرجع يستخدم مجاناً.' : 'تشغل وضع الاشتراك؟ اللي تجربته خلصت هيتوقف عن التسجيل.')) return; admDo(() => setDoc(doc(db, 'config', 'app'), { sub: !c.sub, trial: +c.trial || 14, msg: c.msg || '' }), c.sub ? 'اتقفل ✓' : 'اتشغل ✓'); };
   $('#asave').onclick = () => { const t = parseInt(digits($('#atr').value), 10); if (!(t >= 1 && t <= 365)) { admMsg = 'أيام التجربة من 1 لـ 365.'; return render(); } admDo(() => setDoc(doc(db, 'config', 'app'), { sub: !!c.sub, trial: t, msg: $('#amg').value.trim().slice(0, 120) }), 'اتحفظت ✓'); };
+  $('#bsend').onclick = () => { const t = $('#btt').value.trim(), m = $('#btb').value.trim(), to = $('#bto').value; if (!t || !m) { admMsg = 'اكتب العنوان والرسالة.'; return render(); } if (!confirm('تبعت الإشعار ' + (to === 'all' ? 'لكل المستخدمين؟' : 'للمستخدم ده؟'))) return; admDo(() => setDoc(doc(collection(db, 'bc')), { t: t.slice(0, 60), b: m.slice(0, 160), to, at: serverTimestamp(), done: 0 }), 'اتسجل وهيوصل خلال دقايق ✓'); };
   document.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => {
     const x = allSubs.find((y) => y.id === b.dataset.id); if (!x) return; const r = doc(db, 'subs', x.id), a = b.dataset.a, now = Date.now();
     if (a === 'm') admDo(() => updateDoc(r, { plan: 'active', until: now + 30 * DAY }), 'اتفعّل 30 يوم ✓');
