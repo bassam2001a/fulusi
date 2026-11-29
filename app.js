@@ -119,19 +119,14 @@ async function pushOff() {
 const savePush = (patch) => setDoc(doc(db, 'push', user.uid), patch, { merge: true }).catch(() => {});
 function pushSection() {
   const on = !!myTok() && typeof Notification !== 'undefined' && Notification.permission === 'granted';
-  const pd = pushDoc || {}, o = Object.assign({ r: 1, b: 1, c: 1, t: 1 }, pd.on || {}), hr = +pd.hr || 21;
-  const tg = (k, l) => `<button type="button" class="chip ${o[k] ? 'on' : ''}" data-pt="${k}">${l}</button>`;
   return `<section><p class="eyebrow">تنبيهات على جهازك</p><h2>الإشعارات</h2>
   <p class="sub" style="font-size:13px">بتوصلك حتى لو التطبيق مقفول. على الآيفون لازم تضيف التطبيق للشاشة الرئيسية الأول.</p>
   <div class="row"><div><b>${on ? 'شغالة على الجهاز ده' : 'مقفولة'}</b></div><button class="btn ${on ? 'ghost' : ''}" id="ptog" type="button">${on ? 'اقفلها' : 'فعّلها'}</button></div>
-  ${on ? `<label>تذكير التسجيل اليومي الساعة</label><div class="chips" data-chips="phr">${[[19, '7 م'], [20, '8 م'], [21, '9 م'], [22, '10 م']].map(([v, l]) => `<button type="button" class="chip ${hr === v ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div>
-  <label>اللي توصلني عليه</label><div class="chips">${tg('r', 'تذكير يومي')}${tg('b', 'الميزانية 80٪')}${tg('c', 'مصروف ثابت')}${tg('t', 'التجربة والاشتراك')}</div>` : ''}
+  <p class="sub" style="font-size:13px">أنواع الإشعارات ومواعيدها بتتحدد من الإدارة.</p>
   <p class="sub" style="font-size:13px">${esc(pushMsg)}</p></section>`;
 }
 function bindPush() {
   const b = $('#ptog'); if (b) b.onclick = () => { const on = !!myTok() && Notification.permission === 'granted'; if (on) pushOff(); else pushOn(); };
-  document.querySelectorAll('[data-chips=phr] .chip').forEach((c) => c.onclick = () => { savePush({ hr: +c.dataset.v }); });
-  document.querySelectorAll('[data-pt]').forEach((c) => c.onclick = () => { const k = c.dataset.pt, o = Object.assign({ r: 1, b: 1, c: 1, t: 1 }, (pushDoc || {}).on || {}); o[k] = o[k] ? 0 : 1; savePush({ on: o }); });
 }
 let admChk = 0;
 async function checkAdmin() {
@@ -517,6 +512,7 @@ const dfmt = (t) => { const m = tms(t); return m ? new Date(m).toLocaleDateStrin
 async function admDo(fn, msg) { try { await fn(); admMsg = msg; } catch (e) { admMsg = 'فشلت العملية: ' + (e.code || ''); } render(); }
 function adminView() {
   const c = cfg || { sub: false, trial: 14, msg: '' };
+  const gn = Object.assign({ r: 1, b: 1, c: 1, t: 1, hr: 21 }, c.n || {}); gn.hr = +gn.hr || 21;
   const rows = allSubs.slice().sort((a, b) => tms(b.start) - tms(a.start));
   const cnt = { all: rows.length, tr: 0, bad: 0, ok: 0 };
   rows.forEach((x) => { const k = stTxt(x)[1]; if (k === 'tr') cnt.tr++; else if (k === 'bad') cnt.bad++; else cnt.ok++; });
@@ -525,6 +521,10 @@ function adminView() {
   <label for="atr">أيام التجربة المجانية</label><input id="atr" type="text" inputmode="numeric" value="${+c.trial || 14}">
   <label for="amg">الرسالة اللي بتظهر لما الاشتراك يخلص</label><input id="amg" type="text" maxlength="120" value="${esc(c.msg || '')}">
   <button class="btn sec" id="asave" type="button">حفظ الإعدادات</button><p class="sub" id="amsg" style="font-size:13px">${esc(admMsg)}</p></section>
+  <section><p class="eyebrow">للكل</p><h2>الإشعارات التلقائية</h2>
+  <p class="sub" style="font-size:13px">التحكم هنا بس وبيتطبق على كل المستخدمين.</p>
+  <div class="chips">${[['r', 'تذكير يومي'], ['b', 'الميزانية 80٪'], ['c', 'مصروف ثابت'], ['t', 'التجربة والاشتراك']].map(([k, l]) => `<button type="button" class="chip ${gn[k] ? 'on' : ''}" data-gn="${k}">${l}</button>`).join('')}</div>
+  <label>ساعة التذكير اليومي</label><div class="chips">${[[19, '7 م'], [20, '8 م'], [21, '9 م'], [22, '10 م']].map(([v, l]) => `<button type="button" class="chip ${gn.hr === v ? 'on' : ''}" data-ghr="${v}">${l}</button>`).join('')}</div></section>
   <section><p class="eyebrow">إحصائيات</p><div class="adm-st"><div><b>${cnt.all}</b><small>الكل</small></div><div><b>${cnt.tr}</b><small>تجربة</small></div><div><b>${cnt.ok}</b><small>مشترك/مجاني</small></div><div><b>${cnt.bad}</b><small>منتهي</small></div></div></section>
   <section><p class="eyebrow">إشعار</p><h2>ابعت إشعار</h2>
   <label for="bto">لمين</label><select id="bto"><option value="all">كل المستخدمين</option>${rows.map((x) => `<option value="${x.id}">${esc(x.email || x.id.slice(0, 8))}</option>`).join('')}</select>
@@ -532,8 +532,10 @@ function adminView() {
   <label for="btb">الرسالة</label><input id="btb" type="text" maxlength="160">
   <button class="btn sec" id="bsend" type="button">ابعت</button><p class="sub" style="font-size:13px">بيوصل خلال دقايق لمين فعّل التنبيهات.</p></section>
   <section><p class="eyebrow">المستخدمين</p>${rows.map((x) => { const [t, k] = stTxt(x); return `<div class="adm-u"><div><b dir="ltr">${esc(x.email || x.id.slice(0, 8))}</b><small>سجل ${dfmt(x.start)} · آخر دخول ${dfmt(x.last)} · ${+x.n || 0} مرة</small><span class="tag ${k}">${t}</span></div><div class="adm-a"><button type="button" data-a="m" data-id="${x.id}">اشتراك 30 يوم</button><button type="button" data-a="y" data-id="${x.id}">سنة</button><button type="button" data-a="f" data-id="${x.id}">مجاني</button><button type="button" data-a="e" data-id="${x.id}">+7 تجربة</button><button type="button" data-a="s" data-id="${x.id}">إيقاف</button></div></div>`; }).join('') || '<p class="sub">مفيش مستخدمين لسه.</p>'}</section>`);
-  $('#asw').onclick = () => { if (!confirm(c.sub ? 'تقفل وضع الاشتراك؟ الكل هيرجع يستخدم مجاناً.' : 'تشغل وضع الاشتراك؟ اللي تجربته خلصت هيتوقف عن التسجيل.')) return; admDo(() => setDoc(doc(db, 'config', 'app'), { sub: !c.sub, trial: +c.trial || 14, msg: c.msg || '' }), c.sub ? 'اتقفل ✓' : 'اتشغل ✓'); };
-  $('#asave').onclick = () => { const t = parseInt(digits($('#atr').value), 10); if (!(t >= 1 && t <= 365)) { admMsg = 'أيام التجربة من 1 لـ 365.'; return render(); } admDo(() => setDoc(doc(db, 'config', 'app'), { sub: !!c.sub, trial: t, msg: $('#amg').value.trim().slice(0, 120) }), 'اتحفظت ✓'); };
+  $('#asw').onclick = () => { if (!confirm(c.sub ? 'تقفل وضع الاشتراك؟ الكل هيرجع يستخدم مجاناً.' : 'تشغل وضع الاشتراك؟ اللي تجربته خلصت هيتوقف عن التسجيل.')) return; admDo(() => setDoc(doc(db, 'config', 'app'), { sub: !c.sub, trial: +c.trial || 14, msg: c.msg || '' }, { merge: true }), c.sub ? 'اتقفل ✓' : 'اتشغل ✓'); };
+  $('#asave').onclick = () => { const t = parseInt(digits($('#atr').value), 10); if (!(t >= 1 && t <= 365)) { admMsg = 'أيام التجربة من 1 لـ 365.'; return render(); } admDo(() => setDoc(doc(db, 'config', 'app'), { sub: !!c.sub, trial: t, msg: $('#amg').value.trim().slice(0, 120) }, { merge: true }), 'اتحفظت ✓'); };
+  document.querySelectorAll('[data-gn]').forEach((b) => b.onclick = () => { const k = b.dataset.gn; admDo(() => setDoc(doc(db, 'config', 'app'), { n: { [k]: gn[k] ? 0 : 1 } }, { merge: true }), 'اتحفظ ✓'); });
+  document.querySelectorAll('[data-ghr]').forEach((b) => b.onclick = () => admDo(() => setDoc(doc(db, 'config', 'app'), { n: { hr: +b.dataset.ghr } }, { merge: true }), 'اتحفظ ✓'));
   $('#bsend').onclick = () => { const t = $('#btt').value.trim(), m = $('#btb').value.trim(), to = $('#bto').value; if (!t || !m) { admMsg = 'اكتب العنوان والرسالة.'; return render(); } if (!confirm('تبعت الإشعار ' + (to === 'all' ? 'لكل المستخدمين؟' : 'للمستخدم ده؟'))) return; admDo(() => setDoc(doc(collection(db, 'bc')), { t: t.slice(0, 60), b: m.slice(0, 160), to, at: serverTimestamp(), done: 0 }), 'اتسجل وهيوصل خلال دقايق ✓'); };
   document.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => {
     const x = allSubs.find((y) => y.id === b.dataset.id); if (!x) return; const r = doc(db, 'subs', x.id), a = b.dataset.a, now = Date.now();
