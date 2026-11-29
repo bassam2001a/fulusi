@@ -13,7 +13,7 @@ const firebaseConfig = {
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
 let db;
-try { db = initializeFirestore(fb, { localCache: persistentLocalCache() }); } catch (e) { db = initializeFirestore(fb, {}); }
+try { db = initializeFirestore(fb, { localCache: persistentLocalCache(), experimentalAutoDetectLongPolling: true }); } catch (e) { db = initializeFirestore(fb, { experimentalAutoDetectLongPolling: true }); }
 
 const CATS = [
   { v: 'food', l: 'أكل وشرب', b: 'need' }, { v: 'move', l: 'مواصلات', b: 'need' },
