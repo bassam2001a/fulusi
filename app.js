@@ -87,7 +87,7 @@ async function startSubs(u) {
   if (!user || user.uid !== u.uid) return;
   subUns.push(onSnapshot(doc(db, 'config', 'app'), (sn) => { cfg = sn.exists() ? sn.data() : null; render(); }, () => {}));
   subUns.push(onSnapshot(ref, (sn) => { sub = sn.exists() ? sn.data() : null; render(); }, () => {}));
-  subUns.push(onSnapshot(collection(db, 'subs'), (sn) => { isAdm = true; allSubs = sn.docs.map((x) => ({ id: x.id, ...x.data() })); render(); }, () => { isAdm = false; }));
+  subUns.push(onSnapshot(collection(db, 'subs'), (sn) => { if (sn.metadata.fromCache) return; isAdm = true; allSubs = sn.docs.map((x) => ({ id: x.id, ...x.data() })); render(); }, () => { isAdm = false; allSubs = []; render(); }));
 }
 async function save(next) {
   if (!access().ok) { toast(BLOCKMSG); return; }
