@@ -25,8 +25,8 @@ section{padding:22px 0 8px}
 .row small{display:block;color:var(--ink2)}
 .ok{color:var(--teal);font-weight:700}.bad{color:var(--red);font-weight:700}
 label{display:block;margin:12px 0 4px;color:var(--ink2);font-size:14px}
-input[type=text],input[type=email],input[type=password],input[type=number],input[type=tel],textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px}
-input:focus,textarea:focus{outline:2px solid var(--teal);outline-offset:0}
+input[type=text],input[type=email],input[type=password],input[type=number],input[type=tel],textarea,select{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--teal);outline-offset:0}
 textarea{font:12px/18px monospace;direction:ltr;text-align:left}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border:1px solid var(--bd);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer;min-height:44px}
