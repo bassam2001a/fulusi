@@ -484,7 +484,7 @@ function authMsg(e) {
 const TABS = [['home', 'الرئيسية', 'home'], ['log', 'الحركات', 'list'], ['debts', 'الديون', 'wallet'], ['reports', 'التقارير', 'chart'], ['settings', 'الإعدادات', 'sliders']];
 function shell(body) {
   const s = stats(THIS);
-  app.innerHTML = `<div class="wrap"><div class="top"><div><h1>فلوسي</h1><a class="wchip" href="#wallets">${esc(curName())} ▾</a><p class="fact ${s.total > 0 && s.left < 0 ? 'neg' : ''}">${s.total > 0 ? 'المتبقي ' + fmt(s.left) : 'ابدأ بدخلك الشهري'}</p></div><div style="text-align:end" class="tr">${tab === 'home' ? `<a class="btn ghost out gear" href="#setup" aria-label="الضبط السريع">${ic('gear')}<span>إعدادات سريعة</span></a>` : ''}<button class="btn ghost out" id="out" type="button">${ic('logout')}<span>خروج</span></button><div class="status" id="status">${esc(syncState)}</div></div></div>${subBar()}${body}
+  app.innerHTML = `<div class="wrap"><div class="top"><div><h1>فلوسي</h1><a class="wchip" href="#wallets">${esc(curName())} ▾</a><p class="fact ${s.total > 0 && s.left < 0 ? 'neg' : ''}">${s.total > 0 ? 'المتبقي ' + fmt(s.left) : 'ابدأ بدخلك الشهري'}</p></div><div style="text-align:end" class="tr">${tab === 'home' ? `<a class="btn ghost out gear" href="#setup" aria-label="ضبط ميزانيتك">${ic('gear')}<span>ضبط الميزانية</span></a>` : ''}<button class="btn ghost out" id="out" type="button">${ic('logout')}<span>خروج</span></button><div class="status" id="status">${esc(syncState)}</div></div></div>${subBar()}${body}
   <div class="note">${esc(user.email)} · بياناتك متخزنة على حسابك وبتتزامن بين أجهزتك.</div></div>
   <nav class="tabbar">${TABS.map(([k, l, i], n) => (n === 2 ? `<span class="tabadd">${access().ok ? `<button id="fab" type="button" aria-label="سجّل حركة">${ic('plus')}</button><small>سجّل</small>` : ''}</span>` : '') + `<a href="#${k}" class="${(tab.startsWith('setup') ? 'home' : tab) === k ? 'on' : ''}"><i class="tic">${ic(i)}</i><span>${l}</span></a>`).join('')}</nav>`;
   $('#out').onclick = () => signOut(auth);
@@ -875,17 +875,24 @@ function settingsView() {
   const backup = JSON.stringify(store);
   const part = tab === 'setup' ? 'menu' : tab.startsWith('setup:') ? tab.slice(6) : 'main';
   const gz = (n) => n > 0 ? n + ' ✓' : 'مفيش';
-  const menuHtml = `<section><p class="eyebrow">اختار اللي عايز تعدّله</p><h2>الضبط السريع</h2>${[
-    ['inc', 'wallet', 'الدخل والنسب', store.inc ? fmt(store.inc) + ' · ضروريات ' + store.np + '٪ · ادخار ' + store.sp + '٪' : 'لسه ما حددتش'],
-    ['bg', 'chart', 'ميزانية البنود', Object.keys(store.bg || {}).length ? Object.keys(store.bg).length + ' بند له حد' : 'مفيش حدود'],
-    ['rc', 'list', 'المصاريف الثابتة', gz(store.rc.length)],
-    ['gl', 'save', 'أهداف الادخار', gz(store.gl.length)],
-    ['gm', 'wallet', 'الجمعيات', gz(store.gm.length)],
-    ['gd', 'chart', 'الدهب والزكاة', goldP ? 'عيار 21: ' + gFmt(goldP.p[21].s) : 'سعر الجرام وحاسبة الزكاة'],
-    ['qk', 'plus', 'الأزرار السريعة', gz(store.qk.length)]
-  ].map(([k, i, t, d]) => `<a class="mi" href="#setup:${k}"><span class="ico">${ic(i)}</span><div><b>${t}</b><small>${esc(d)}</small></div>${ic('chev')}</a>`).join('')}</section>`;
-  const backBar = part === 'main' ? '' : `<a class="backl" href="${part === 'menu' ? '#home' : '#setup'}">${ic('chev')}<span>${part === 'menu' ? 'الرئيسية' : 'الضبط السريع'}</span></a>`;
-  shell(`${backBar}<div class="parts show-${part}">${part === 'menu' ? menuHtml : ''}${isAdm ? '<section class="ps m"><p class="eyebrow">للأدمن</p><h2>لوحة الإدارة</h2><a class="btn" href="#admin" style="display:block;text-align:center;text-decoration:none">افتح لوحة الأدمن</a></section>' : ''}<section class="ps m"><p class="eyebrow">الدخل والمصاريف</p><h2>الضبط السريع</h2><a class="btn sec" href="#setup" style="display:block;text-align:center;text-decoration:none">افتح (دخل، ميزانية، ثابتة، أهداف)</a></section>
+  const menuGroups = [
+    ['فلوسك كل شهر', [
+      ['inc', 'wallet', 'دخلي الشهري', 'كام بتقبض، وتتقسم إزاي بين ضروريات ورغبات وادخار', store.inc ? fmt(store.inc) + ' · ' + store.np + '٪ / ' + (100 - store.np - store.sp) + '٪ / ' + store.sp + '٪' : 'لسه ما حددتش'],
+      ['bg', 'chart', 'حد لكل نوع مصروف', 'مثلا: أكل لحد 2000 ج في الشهر، وهنبهك لو قربت', Object.keys(store.bg || {}).length ? Object.keys(store.bg).length + ' نوع له حد' : 'مفيش حدود'],
+      ['rc', 'list', 'مصاريف ثابتة', 'اللي بتتدفع كل شهر زي الإيجار والاشتراكات', gz(store.rc.length)]
+    ]],
+    ['أهدافك', [
+      ['gl', 'save', 'أهداف الادخار', 'حط هدف وبنحسبلك قد إيه لازم تحوش', gz(store.gl.length)],
+      ['gm', 'wallet', 'الجمعيات', 'قسط الجمعية وميعاد قبضك', gz(store.gm.length)]
+    ]],
+    ['أدوات مساعدة', [
+      ['qk', 'plus', 'أزرار تسجيل سريعة', 'زرار واحد لمصروف بتكرره (قهوة، مواصلات…)', gz(store.qk.length)],
+      ['gd', 'chart', 'الدهب والزكاة', 'سعر الجرام النهارده وحاسبة الزكاة', goldP ? 'عيار 21: ' + gFmt(goldP.p[21].s) : '']
+    ]]
+  ];
+  const menuHtml = `<section class="setmenu"><p class="eyebrow">اختار اللي عايز تضبطه</p><h2>ضبط ميزانيتك</h2>${menuGroups.map(([g, items]) => `<h3 class="mg">${g}</h3><div class="mgl">${items.map(([k, i, t, d, st]) => `<a class="mi mi2" href="#setup:${k}"><span class="ico">${ic(i)}</span><div><b>${t}</b><small>${esc(d)}</small></div><em class="${st && !/^(مفيش|لسه)/.test(st) ? 'on' : ''}">${esc(st)}</em>${ic('chev')}</a>`).join('')}</div>`).join('')}</section>`;
+  const backBar = part === 'main' ? '' : `<a class="backl" href="${part === 'menu' ? '#home' : '#setup'}">${ic('chev')}<span>${part === 'menu' ? 'الرئيسية' : 'ضبط ميزانيتك'}</span></a>`;
+  shell(`${backBar}<div class="parts show-${part}">${part === 'menu' ? menuHtml : ''}${isAdm ? '<section class="ps m"><p class="eyebrow">للأدمن</p><h2>لوحة الإدارة</h2><a class="btn" href="#admin" style="display:block;text-align:center;text-decoration:none">افتح لوحة الأدمن</a></section>' : ''}<section class="ps m"><p class="eyebrow">الدخل والمصاريف</p><h2>ضبط ميزانيتك</h2><a class="btn sec" href="#setup" style="display:block;text-align:center;text-decoration:none">افتح (دخل، ميزانية، ثابتة، أهداف)</a></section>
   <section class="ps p-inc"><p class="eyebrow">الأساسيات</p><h2>دخلك</h2>
   <label for="inc">${store.inc ? 'الدخل الحالي ' + fmt(store.inc) + '. اكتب رقم جديد للتغيير' : 'دخلك الشهري الثابت (جنيه)'}</label><input id="inc" type="text" inputmode="decimal">
   <button class="btn" id="saveinc" type="button">حفظ الدخل</button>
@@ -1055,4 +1062,4 @@ onAuthStateChanged(auth, (u) => {
   const go = () => { document.removeEventListener('pointerup', go, true); if (user && Notification.permission === 'default') pushOn(); };
   document.addEventListener('pointerup', go, true);
 });
-// v32
+// v33
