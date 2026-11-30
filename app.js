@@ -397,9 +397,9 @@ function keepSheet() { if (!sh) return; const a = $('#samt'), n = $('#snote'); i
 function subHtml() {
   if (!sh || sh.kind !== 'o' || sh.cat === 'save') return '';
   const bs = subList(sh.cat);
-  const chips = bs.map((b) => `<button type="button" class="chip sbtn ${b.i === sh.sub ? 'on' : ''}" data-sub="${b.i}">${ic(b.g || sh.cat)}<span>${esc(b.l)}</span></button>`).join('');
+  const chips = bs.map((b) => `<button type="button" class="sbtn ${b.i === sh.sub ? 'on' : ''}" data-sub="${b.i}">${ic(b.g || sh.cat)}<span>${esc(b.l)}</span></button>`).join('');
   const add = sh.adding ? `<div class="subadd"><input id="snl" type="text" maxlength="20" autocomplete="off" placeholder="اسم الفرع (مثلا: إنترنت)" value="${esc(sh.nl)}"><div class="chips">${SUBIC.map((g) => `<button type="button" class="chip sic ${sh.ng === g ? 'on' : ''}" data-sg="${g}" aria-label="${g}">${ic(g)}</button>`).join('')}</div><div class="srow2"><button class="btn" id="sadd" type="button">أضف الفرع</button><button class="btn ghost" id="sacx" type="button">إلغاء</button></div></div>` : '';
-  return `<label>فرع (اختياري)</label><div class="chips subs">${chips}<button type="button" class="chip" id="snew">+ فرع جديد</button></div>${add}`;
+  return `<div class="subhead"><b>${esc(catLabel(sh.cat))}</b><small>اختار فرع (اختياري)</small></div><div class="subgrid">${chips}<button type="button" class="sbtn snew" id="snew">${ic('plus')}<span>فرع جديد</span></button></div>${add}`;
 }
 function drawSheet() {
   const el = $('#sheet'); if (!el) return;
@@ -1052,4 +1052,4 @@ onAuthStateChanged(auth, (u) => {
   const go = () => { document.removeEventListener('pointerup', go, true); if (user && Notification.permission === 'default') pushOn(); };
   document.addEventListener('pointerup', go, true);
 });
-// v30
+// v31
