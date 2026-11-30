@@ -12,7 +12,7 @@ function cairo() {
 }
 const tms = (t) => (t && t.toMillis ? t.toMillis() : +t || 0);
 const prevM = (m) => { const [y, mo] = m.split('-').map(Number); const d = new Date(Date.UTC(y, mo - 2, 1)); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0'); };
-const URL_BASE = 'https://bassam2001a.github.io/fulusi/';
+const URL_BASE = 'https://bassamwaleed.github.io/fulusi/';
 function events(u, cfg, sub, pd, t, w) {
   w = w || { id: 'main', name: '', multi: false, sub: true };
   const sx = w.id === 'main' ? '' : '~' + w.id, ttl = (x) => w.multi && w.name ? x + ' · ' + w.name : x;
