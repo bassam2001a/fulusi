@@ -118,6 +118,48 @@ async function pushOff() {
   render();
 }
 const savePush = (patch) => setDoc(doc(db, 'push', user.uid), patch, { merge: true }).catch(() => {});
+
+// ---- gold ----
+const GK = [24, 21, 18];
+let goldP = null, goldErr = false, goldBusy = false, goldTry = 0;
+try { goldP = JSON.parse(localStorage.getItem('fulusi_gold') || 'null'); } catch (e) {}
+const med = (a) => { const v = a.filter((x) => x > 0).sort((x, y) => x - y); if (!v.length) return 0; const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
+async function loadGold(force) {
+  if (goldBusy) return; if (!force && ((goldP && Date.now() - goldP.t < 300000) || Date.now() - goldTry < 30000)) return;
+  goldBusy = true; goldTry = Date.now(); goldErr = false;
+  try {
+    const r = await fetch('https://getdaleelak.com/api/v1/feed.json?category=metals', { cache: 'no-cache' });
+    if (!r.ok) throw 0; const j = await r.json(); const p = {};
+    GK.forEach((k) => { const a = (j.assets || []).find((x) => x.id === 'GOLD' + k + 'K-EGP'); if (!a || !a.sellers || !a.sellers.length) throw 0; p[k] = { b: med(a.sellers.map((x) => +x.buy)), s: med(a.sellers.map((x) => +x.sell)), n: a.sellers.length }; if (!(p[k].b > 0 && p[k].s > 0)) throw 0; });
+    goldP = { t: Date.now(), at: j.generatedAt || '', p }; localStorage.setItem('fulusi_gold', JSON.stringify(goldP));
+  } catch (e) { goldErr = true; }
+  goldBusy = false; if (tab === 'setup:gd' || tab === 'gold') render();
+}
+const gFmt = (n) => Math.round(n).toLocaleString('en-US') + ' ج';
+function goldGrams() { try { return JSON.parse(localStorage.getItem('fulusi_gg') || '{}'); } catch (e) { return {}; } }
+function zakatCalc() {
+  const g = goldGrams(); if (!goldP) return '<p class="sub">استنى الأسعار تتحمل.</p>';
+  let eq = 0, val = 0; GK.forEach((k) => { const w = num(g[k] || ''); eq += w * k / 24; val += w * goldP.p[k].b; });
+  if (!eq) return '<p class="sub" style="font-size:13px">اكتب وزن دهبك بالجرام (اللي تعرفه بس) وهتشوف قيمته والزكاة.</p>';
+  const ok = eq >= 85;
+  return `<div class="card"><div class="t2"><b>قيمة دهبك لو بعته</b><span>${gFmt(val)}</span></div><small class="sub">يعادل ${eq.toFixed(1)} جرام عيار 24 · النصاب 85 جرام عيار 24</small>
+  <p style="margin:10px 0 0">${ok ? `<b>عليك زكاة ${gFmt(val * 0.025)}</b> (٢٫٥٪) لو الدهب معاك سنة هجرية كاملة` : `<b>مفيش زكاة</b>، دهبك أقل من النصاب (ناقص ${(85 - eq).toFixed(1)} جرام)`}</p></div>`;
+}
+function goldHtml() {
+  const rows = goldP ? GK.map((k) => `<div class="row"><div><b>عيار ${k}</b><small>بيشتروه منك ${gFmt(goldP.p[k].b)} · بتشتريه ${gFmt(goldP.p[k].s)}</small></div><b>${gFmt(goldP.p[k].s)}</b></div>`).join('') : '<p class="sub">بيحمّل الأسعار...</p>';
+  const ag = goldP ? Math.max(0, Math.round((Date.now() - goldP.t) / 60000)) : 0;
+  const note = goldErr ? (goldP ? 'مقدرتش أحدّث (النت أو المصدر)، دي آخر أسعار اتحملت من ' + ag + ' دقيقة.' : 'مقدرتش أحمّل الأسعار دلوقتي. جرّب تاني بعدين.') : goldBusy ? 'بيحدّث...' : goldP ? 'اتحدّثت من ' + ag + ' دقيقة' : '';
+  const g = goldGrams();
+  return `<section class="ps p-gd"><p class="eyebrow">سعر الجرام النهارده</p><h2>الدهب</h2>${rows}
+  <p class="sub" style="font-size:13px">${note} · متوسط ${goldP ? goldP.p[24].n : 4} تجار في مصر، والسعر بدون مصنعية.</p>
+  <button class="btn sec" id="gdref" type="button">تحديث الأسعار</button>
+  <p class="sub" style="font-size:12px">الأسعار من <a href="https://getdaleelak.com" target="_blank" rel="noopener">Daleelak (getdaleelak.com)</a> وبتتحدث لوحدها. استرشادي، والفرق عن محل الصاغة ممكن يبان.</p></section>
+  <section class="ps p-gd"><p class="eyebrow">حاسبة الزكاة</p><h2>الزكاة على دهبك</h2>
+  ${GK.map((k) => `<label for="gg${k}">جرامات عيار ${k}</label><input id="gg${k}" data-gg="${k}" type="text" inputmode="decimal" value="${esc(g[k] || '')}">`).join('')}
+  <div id="zres">${zakatCalc()}</div>
+  <p class="sub" style="font-size:12px">الأوزان بتتحفظ على جهازك بس، ومبتتضافش لحساباتك.</p></section>`;
+}
+
 function pushSection() {
   const on = !!myTok() && typeof Notification !== 'undefined' && Notification.permission === 'granted';
   return `<section><p class="eyebrow">تنبيهات على جهازك</p><h2>الإشعارات</h2>
@@ -503,6 +545,7 @@ function settingsView() {
     ['rc', 'list', 'المصاريف الثابتة', gz(store.rc.length)],
     ['gl', 'save', 'أهداف الادخار', gz(store.gl.length)],
     ['gm', 'wallet', 'الجمعيات', gz(store.gm.length)],
+    ['gd', 'chart', 'الدهب والزكاة', goldP ? 'عيار 21: ' + gFmt(goldP.p[21].s) : 'سعر الجرام وحاسبة الزكاة'],
     ['qk', 'plus', 'الأزرار السريعة', gz(store.qk.length)]
   ].map(([k, i, t, d]) => `<a class="mi" href="#setup:${k}"><span class="ico">${ic(i)}</span><div><b>${t}</b><small>${esc(d)}</small></div>${ic('chev')}</a>`).join('')}</section>`;
   const backBar = part === 'main' ? '' : `<a class="backl" href="${part === 'menu' ? '#home' : '#setup'}">${ic('chev')}<span>${part === 'menu' ? 'الرئيسية' : 'الضبط السريع'}</span></a>`;
@@ -540,6 +583,7 @@ function settingsView() {
   <label for="gmm">عدد الأشهر (عدد الأعضاء)</label><input id="gmm" type="text" inputmode="numeric">
   <label for="gmt">دورك في الشهر رقم كام</label><input id="gmt" type="text" inputmode="numeric">
   <button class="btn sec" id="addgm" type="button">إضافة جمعية</button></section>
+  ${goldHtml()}
   <section class="ps p-qk"><p class="eyebrow">الأزرار السريعة</p><h2>تسجيل بضغطة</h2>
   ${store.qk.length ? store.qk.map((q) => `<div class="row"><div><b>${esc(q.l)} · ${fmt(q.a)}</b><small>${catLabel(q.c)}</small></div><button class="btn ghost" data-qkdel="${q.i}" type="button">حذف</button></div>`).join('') : '<p class="sub" style="font-size:13px">من الرئيسية اكتب مبلغ واسم واضغط «احفظه كزر سريع».</p>'}</section>
   <div class="ps m">${pushSection()}</div>
@@ -559,6 +603,9 @@ function settingsView() {
   $('#sp').oninput = () => { if (+$('#np').value + +$('#sp').value > 100) $('#np').value = 100 - $('#sp').value; upd(); $('#wantv').textContent = 'الرغبات هي الباقي: ' + (100 - $('#np').value - $('#sp').value) + '٪.'; };
   $('#np').onchange = $('#sp').onchange = () => save({ ...store, np: +$('#np').value, sp: +$('#sp').value });
   $('#saveinc').onclick = () => { const v = num($('#inc').value); if (v) { setMsg = 'اتحفظ الدخل ✓'; save({ ...store, inc: v }); } else $('#smsg').textContent = 'اكتب رقم صحيح.'; };
+  if (part === 'gd') loadGold(false);
+  $('#gdref').onclick = () => { loadGold(true); render(); };
+  document.querySelectorAll('[data-gg]').forEach((i) => i.oninput = () => { const g = goldGrams(); g[i.dataset.gg] = i.value; localStorage.setItem('fulusi_gg', JSON.stringify(g)); $('#zres').innerHTML = zakatCalc(); });
   $('#addgm').onclick = () => { const a = num($('#gma').value), m = parseInt(digits($('#gmm').value), 10), t = parseInt(digits($('#gmt').value), 10), n = $('#gmn').value.trim() || 'جمعية'; if (!a || !(m >= 2 && m <= 60) || !(t >= 1 && t <= m)) { $('#smsg').textContent = 'اكتب القسط وعدد الأشهر (2 أو أكتر) ودورك من 1 لحد عدد الأشهر.'; return; } setMsg = 'اتضافت الجمعية ✓'; save({ ...store, gm: [...store.gm, { i: nid(store.gm), n: n.slice(0, 24), a, m, t, s: THIS }] }); };
   document.querySelectorAll('[data-gmdel]').forEach((b) => b.onclick = () => { if (!confirm('تحذف الجمعية دي؟ اللي اتسجل منها مش هيتمسح.')) return; save({ ...store, gm: store.gm.filter((g) => g.i !== +b.dataset.gmdel) }); });
   document.querySelectorAll('[data-gmpay]').forEach((b) => b.onclick = () => { const g = store.gm.find((x) => x.i === +b.dataset.gmpay); if (!g) return; const e = { i: store.nx, m: THIS, d: now.getDate(), k: 'o', c: 'other', a: g.a, n: gmInfo(g).tag }; toast('اتسجل قسط الجمعية ✓'); save({ ...store, e: [...store.e, e], nx: store.nx + 1 }); });
