@@ -201,3 +201,8 @@ input[type=range]{accent-color:var(--teal)}
 .subs{flex-wrap:wrap}
 .subadd{margin:8px 0;padding:10px;border:1px dashed var(--bd);border-radius:12px}
 .subadd input{width:100%;margin-bottom:8px}
+.dtop{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.dtop .btn{margin:0}
+.debt .t2{cursor:pointer}
+.dbody[hidden],#dform[hidden]{display:none}
+.debt:not(.open) .t2::after{content:"";}
