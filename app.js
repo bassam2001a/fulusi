@@ -474,25 +474,48 @@ function parseQuick(raw) {
   else if (words.some((w) => SAVE_KW.includes(w))) cat = 'save';
   else for (const c of Object.keys(KW)) { const ks = KW[c].split(' '); const h = words.find((w) => ks.includes(w.replace(/^(ال|ب|ل)/, '')) || ks.includes(w)); if (h) { cat = c; hit = h; break; } }
   if (kind === 'o' && cat === 'other' && !hit) { const near = (a, b) => { if (a.length < 4 || b.length < 4 || Math.abs(a.length - b.length) > 1) return false; let i = 0; while (i < a.length && a[i] === b[i]) i++; const x = a.slice(i), y = b.slice(i); return x.slice(1) === y || x === y.slice(1) || x.slice(1) === y.slice(1); }; outer: for (const c of Object.keys(KW)) { const ks = KW[c].split(' '); for (const w of words) { const w2 = w.replace(/^(ال|ب|ل)/, ''); if (ks.some((k) => near(k, w2) || near(k, w))) { cat = c; hit = w; break outer; } } } }
-  if (typeof qForce !== 'undefined' && qForce && kind === 'o') { cat = qForce; }
+  if (typeof qForce !== 'undefined' && qForce && kind === 'o') { cat = qForce; hit = qForce; }
   const skip = new Set(['صرفت', 'دفعت', 'جبت', 'اشتريت', 'على', 'في', 'ب', 'جنيه', 'ج', 'جنيها', 'لل', 'من', 'ال', 'مصروف', 'مبلغ', ...IN_KW, ...IN_KW2, ...INSRC.flatMap(([k]) => k), ...SAVE_KW].map(nrm));
   const src = kind === 'i' ? (INSRC.find(([ks]) => words.some((w) => ks.includes(w))) || [0, ''])[1] : '';
   let note = words.filter((w, i) => i !== ai && !skip.has(w) && !/^\d/.test(w)).join(' ').slice(0, 30);
   if (src) note = (src + (note && note !== src ? ' ' + note : '')).slice(0, 30);
-  return { kind, cat: kind === 'i' ? 'in' : cat, amt, note: kind === 'o' && note === nrm(catLabel(cat)) ? '' : note };
+  return { h: !!hit, kind, cat: kind === 'i' ? 'in' : cat, amt, note: kind === 'o' && note === nrm(catLabel(cat)) ? '' : note };
 }
 function qPrev() {
   const el = $('#qprev'), q = $('#qin'); if (!el || !q) return;
   const raw = q.value.trim(); if (!raw) { el.innerHTML = ''; return; }
   const p = parseQuick(raw);
   if (!p || p.err) { el.innerHTML = ''; return; }
-  const lab = p.kind === 'i' ? 'دخل' : catLabel(p.cat);
+  const lab = p.kind === 'i' ? 'دخل' : (!p.h && p.cat === 'other' && !p.note) ? 'على إيه؟ (اختار تصنيف تحت)' : catLabel(p.cat);
   el.innerHTML = '<div class="qpv"><b>هسجّل:</b> ' + esc(fmt(p.amt)) + ' · ' + esc(lab) + (p.note ? ' · ' + esc(p.note) : '') + '</div>' + (p.kind === 'o' ? '<div class="chips">' + CATS.map((c) => '<button type="button" class="chip ' + (c.v === p.cat ? 'on' : '') + '" data-qc="' + c.v + '">' + esc(c.l) + '</button>').join('') + '</div>' : '');
   el.querySelectorAll('[data-qc]').forEach((b) => b.onclick = () => { qForce = b.dataset.qc; qPrev(); });
 }
+function qAsk(pend, mode, amt) {
+  const el = $('#qprev'); if (!el) return;
+  if (mode === 'amt') {
+    el.innerHTML = '<div class="qpv"><b>' + esc(pend.note || (pend.kind === 'i' ? 'دخل' : catLabel(pend.cat))) + '</b> كام؟</div><form class="qline" id="qaf"><input id="qai" type="text" inputmode="decimal" placeholder="المبلغ بالجنيه"><button type="submit" class="go">سجّل</button></form>';
+    const f = $('#qaf'); f.onsubmit = (ev) => { ev.preventDefault(); const a = num($('#qai').value); if (!(a > 0)) { micSay('اكتب المبلغ بالأرقام.'); return; } el.innerHTML = ''; const q = $('#qin'); if (q) q.value = ''; addEntry({ ...pend, amt: a }); };
+    $('#qai').focus(); micSay('فهمت «' + (pend.note || catLabel(pend.cat)) + '». كام المبلغ؟');
+  } else {
+    el.innerHTML = '<div class="qpv"><b>' + esc(fmt(amt)) + '</b> على إيه؟</div><div class="chips">' + CATS.map((c) => '<button type="button" class="chip" data-qa="' + c.v + '">' + esc(c.l) + '</button>').join('') + '<button type="button" class="chip" data-qa="in">دخل</button></div>';
+    el.querySelectorAll('[data-qa]').forEach((b) => b.onclick = () => { const c = b.dataset.qa; el.innerHTML = ''; const q = $('#qin'); if (q) q.value = ''; addEntry(c === 'in' ? { kind: 'i', cat: 'in', amt, note: '' } : { kind: 'o', cat: c, amt, note: '' }); });
+    micSay('مش عارف ده صرف على إيه. اختار:');
+  }
+}
 function quickAdd(raw) {
   const p = parseQuick(raw); const msg = $('#qmsg'); qForce = ''; { const pv = $('#qprev'); if (pv) pv.innerHTML = ''; }
-  if (!p || p.err) { if (msg) msg.textContent = p ? p.err : 'اكتب أو اتكلم الأول.'; return; }
+  const t0 = String(raw || '').trim();
+  if (!t0) { if (msg) msg.textContent = 'اكتب أو اتكلم الأول، مثلا: 50 مواصلات.'; return; }
+  if (!p || p.err) {
+    const p2 = parseQuick(t0 + ' 1');
+    if (p2 && !p2.err && (p2.h || p2.kind === 'i')) return qAsk({ kind: p2.kind, cat: p2.cat, note: p2.note }, 'amt');
+    if (msg) msg.textContent = 'مفهمتش «' + t0.slice(0, 20) + '». اكتب المبلغ مع الكلمة، مثلا: 50 مواصلات.';
+    return;
+  }
+  if (p.kind === 'o' && p.cat === 'other' && !p.h && !p.note) return qAsk(null, 'cat', p.amt);
+  addEntry(p);
+}
+function addEntry(p) {
   if (!access().ok) { toast(BLOCKMSG); return; }
   const e = { i: store.nx, m: THIS, d: now.getDate(), k: p.kind, c: p.cat, a: p.amt, n: p.note };
   if (p.kind === 'o' && p.cat === 'save' && store.gl.length) e.g = store.gl[0].i;
@@ -967,4 +990,4 @@ onAuthStateChanged(auth, (u) => {
   const go = () => { document.removeEventListener('pointerup', go, true); if (user && Notification.permission === 'default') pushOn(); };
   document.addEventListener('pointerup', go, true);
 });
-// v22
+// v23
