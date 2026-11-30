@@ -944,3 +944,4 @@ onAuthStateChanged(auth, (u) => {
     if (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites && snap.exists()) applyRecurring();
   }, () => { loaded = true; syncState = 'مشكلة في الاتصال'; render(); });
 });
+// v20
