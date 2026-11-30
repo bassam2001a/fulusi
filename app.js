@@ -18,10 +18,21 @@ try { db = initializeFirestore(fb, { localCache: persistentLocalCache(), experim
 const CATS = [
   { v: 'food', l: 'أكل وشرب', b: 'need' }, { v: 'move', l: 'مواصلات', b: 'need' },
   { v: 'bills', l: 'فواتير واشتراكات', b: 'need' }, { v: 'study', l: 'تعليم وكورسات', b: 'need' },
-  { v: 'fun', l: 'ترفيه', b: 'want' }, { v: 'other', l: 'أخرى', b: 'want' }, { v: 'save', l: 'ادخار', b: 'save' }
+  { v: 'home', l: 'مصاريف المنزل', b: 'need' }, { v: 'pers', l: 'مصاريف شخصية', b: 'want' }, { v: 'fun', l: 'ترفيه', b: 'want' }, { v: 'other', l: 'أخرى', b: 'want' }, { v: 'save', l: 'ادخار', b: 'save' }
 ];
-const SUBIC = ['wifi', 'phone', 'book', 'car', 'cup', 'home', 'bolt', 'star'];
-const subOf = (x) => x && x.s && store && store.sc ? store.sc.find((b) => b.i === x.s && b.c === x.c) : null;
+const SUBIC = ['wifi', 'phone', 'book', 'car', 'cup', 'home', 'bolt', 'star', 'drop', 'flame', 'bag', 'heart', 'film', 'gift', 'wrench', 'tag'];
+const PRESETS = {
+  food: [['cup', 'قهوة وكافيهات'], ['food', 'مطاعم'], ['bag', 'سوبر ماركت'], ['drop', 'مشروبات'], ['gift', 'حلويات']],
+  move: [['car', 'بنزين'], ['car', 'أوبر / تاكسي'], ['car', 'مترو / ميكروباص'], ['wrench', 'صيانة عربية'], ['tag', 'جراج / رسوم']],
+  bills: [['wifi', 'إنترنت'], ['bolt', 'كهربا'], ['drop', 'مياه'], ['flame', 'غاز'], ['phone', 'موبايل'], ['phone', 'خط أرضي'], ['star', 'اشتراكات']],
+  study: [['book', 'كورسات'], ['book', 'كتب'], ['tag', 'مصاريف دراسة'], ['star', 'دروس']],
+  home: [['home', 'إيجار'], ['bag', 'احتياجات البيت'], ['wrench', 'صيانة'], ['tag', 'أدوات منزلية']],
+  pers: [['tag', 'ملابس'], ['heart', 'صحة'], ['star', 'عناية شخصية'], ['gift', 'هدايا']],
+  fun: [['film', 'سينما'], ['star', 'خروجات'], ['film', 'ألعاب'], ['tag', 'رحلات']],
+  other: [['tag', 'متفرقات'], ['heart', 'صدقة'], ['gift', 'مناسبات']]
+};
+const subList = (c) => (PRESETS[c] || []).map((p, k) => ({ i: 100000 + CATS.findIndex((x) => x.v === c) * 100 + k, c, l: p[1], g: p[0] })).concat((store && store.sc ? store.sc : []).filter((b) => b.c === c));
+const subOf = (x) => x && x.s ? subList(x.c).find((b) => b.i === x.s) || null : null;
 const rowIc = (x) => { if (x.k === 'i') return 'in'; const b = subOf(x); return b && b.g ? b.g : x.c; };
 const EMPTY = () => ({ inc: 0, gn: '', gt: 0, np: 50, sp: 20, e: [], nx: 1, bg: {}, rc: [], gl: [], qk: [], db: [], gm: [], bk: {}, sc: [], th: 'auto' });
 const $ = (s, r = document) => r.querySelector(s);
@@ -348,9 +359,17 @@ const IC = {
   book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5"/>',
   car: '<path d="M3 17h18M5 17l1.5-6h11L19 17M7 17v2M17 17v2"/>',
   cup: '<path d="M5 8h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 9h2a2 2 0 0 1 0 4h-2"/>',
-  home: '<path d="M4 11l8-7 8 7v9H4z"/>',
   bolt: '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>',
   star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  drop: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+  flame: '<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>',
+  bag: '<path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/>',
+  heart: '<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/>',
+  film: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v14M16 5v14M3 12h18"/>',
+  gift: '<rect x="3" y="8" width="18" height="4"/><path d="M5 12v8h14v-8M12 8v12M12 8c-3 0-4-4-1-4s1 4 1 4zm0 0c3 0 4-4 1-4s-1 4-1 4z"/>',
+  wrench: '<path d="M14 6a4 4 0 0 0 5 5l-9 9a2.1 2.1 0 0 1-3-3l9-9a4 4 0 0 0-2-2z"/>',
+  tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1"/>',
+  pers: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   in: '<path d="M12 4v14M6 12l6 6 6-6"/>',
   print: '<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -377,7 +396,7 @@ function closeSheet() { sh = null; drawSheet(); }
 function keepSheet() { if (!sh) return; const a = $('#samt'), n = $('#snote'); if (a) sh.amt = a.value; if (n) sh.note = n.value; }
 function subHtml() {
   if (!sh || sh.kind !== 'o' || sh.cat === 'save') return '';
-  const bs = store.sc.filter((b) => b.c === sh.cat);
+  const bs = subList(sh.cat);
   const chips = bs.map((b) => `<button type="button" class="chip sbtn ${b.i === sh.sub ? 'on' : ''}" data-sub="${b.i}">${ic(b.g || sh.cat)}<span>${esc(b.l)}</span></button>`).join('');
   const add = sh.adding ? `<div class="subadd"><input id="snl" type="text" maxlength="20" autocomplete="off" placeholder="اسم الفرع (مثلا: إنترنت)" value="${esc(sh.nl)}"><div class="chips">${SUBIC.map((g) => `<button type="button" class="chip sic ${sh.ng === g ? 'on' : ''}" data-sg="${g}" aria-label="${g}">${ic(g)}</button>`).join('')}</div><div class="srow2"><button class="btn" id="sadd" type="button">أضف الفرع</button><button class="btn ghost" id="sacx" type="button">إلغاء</button></div></div>` : '';
   return `<label>فرع (اختياري)</label><div class="chips subs">${chips}<button type="button" class="chip" id="snew">+ فرع جديد</button></div>${add}`;
@@ -406,7 +425,7 @@ function drawSheet() {
   const sn = $('#snew'); if (sn) sn.onclick = () => { keepSheet(); sh.adding = true; drawSheet(); setTimeout(() => { const i = $('#snl'); if (i) i.focus(); }, 60); };
   const sx2 = $('#sacx'); if (sx2) sx2.onclick = () => { keepSheet(); sh.adding = false; drawSheet(); };
   document.querySelectorAll('[data-sg]').forEach((b) => b.onclick = () => { keepSheet(); sh.nl = $('#snl').value; sh.ng = sh.ng === b.dataset.sg ? '' : b.dataset.sg; drawSheet(); });
-  const sa = $('#sadd'); if (sa) sa.onclick = () => { keepSheet(); const l = $('#snl').value.trim().slice(0, 20); if (!l) { $('#smsg2').textContent = 'اكتب اسم الفرع.'; return; } const ex = store.sc.find((b) => b.c === sh.cat && b.l === l); const id = ex ? ex.i : nid(store.sc); sh.sub = id; sh.adding = false; sh.nl = ''; const g = sh.ng; sh.ng = ''; drawSheet(); if (!ex) save({ ...store, sc: [...store.sc, { i: id, c: sh.cat, l, g }] }); };
+  const sa = $('#sadd'); if (sa) sa.onclick = () => { keepSheet(); const l = $('#snl').value.trim().slice(0, 20); if (!l) { $('#smsg2').textContent = 'اكتب اسم الفرع.'; return; } const ex = subList(sh.cat).find((b) => b.l === l); if (ex && ex.i >= 100000) { sh.sub = ex.i; sh.adding = false; drawSheet(); return; } const id = ex ? ex.i : nid(store.sc); sh.sub = id; sh.adding = false; sh.nl = ''; const g = sh.ng; sh.ng = ''; drawSheet(); if (!ex) save({ ...store, sc: [...store.sc, { i: id, c: sh.cat, l, g }] }); };
   document.querySelectorAll('[data-qamt]').forEach((b) => b.onclick = () => { keepSheet(); sh.amt = b.dataset.qamt; drawSheet(); });
   document.querySelectorAll('[data-sd]').forEach((b) => b.onclick = () => { keepSheet(); sh.yest = b.dataset.sd === '1'; drawSheet(); });
   document.querySelectorAll('[data-chips=sgoal] .chip').forEach((b) => b.onclick = () => { keepSheet(); sh.goal = +b.dataset.v; drawSheet(); });
@@ -415,7 +434,7 @@ function drawSheet() {
     keepSheet(); const a = num(sh.amt); if (!a) { $('#smsg2').textContent = 'اكتب مبلغ أكبر من صفر.'; return; }
     let d = now.getDate(), m = THIS; if (sh.yest) { const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1); m = mkey(y); d = y.getDate(); }
     const e = { i: store.nx, m, d, k: sh.kind, c: sh.kind === 'i' ? 'in' : sh.cat, a, n: sh.note.trim().slice(0, 30) };
-    if (sh.kind === 'o' && sh.cat !== 'save' && sh.sub && store.sc.some((b) => b.i === sh.sub && b.c === sh.cat)) e.s = sh.sub;
+    if (sh.kind === 'o' && sh.cat !== 'save' && sh.sub && subList(sh.cat).some((b) => b.i === sh.sub)) e.s = sh.sub;
     if (sh.kind === 'o' && sh.cat === 'save' && store.gl.length) e.g = store.gl.some((g) => g.i === sh.goal) ? sh.goal : store.gl[0].i;
     try { if (e.k === 'o') localStorage.setItem('fulusi.lc', e.c); } catch (er) {}
     toast('اتسجل ✓' + (e.k === 'o' ? budgetNote(e.c) : '')); sh = null; drawSheet();
@@ -781,7 +800,7 @@ function logView() {
   const s = stats(viewMonth);
   const list = [...s.mine].sort((a, b) => b.d - a.d || b.i - a.i);
   shell(`<section><p class="eyebrow">${mname(viewMonth)}</p><h2>كل حركاتك</h2>${monthPicker()}
-  ${list.length === 0 ? '<p class="sub">مفيش حركات في الشهر ده.</p>' : list.map((x) => edId === x.i ? `<div class="card edit"><b>تعديل حركة</b><label for="eda">المبلغ (جنيه)</label><input id="eda" type="text" inputmode="decimal" value="${x.a}"><label for="edn">الملاحظة</label><input id="edn" type="text" maxlength="30" value="${esc(x.n || '')}"><label for="edd">اليوم من الشهر</label><input id="edd" type="text" inputmode="numeric" value="${x.d}">${x.k === 'o' ? `<label for="edc">التصنيف</label><select id="edc">${CATS.map((c) => `<option value="${c.v}" ${c.v === x.c ? 'selected' : ''}>${c.l}</option>`).join('')}</select>${store.sc.some((b) => b.c === x.c) ? `<label for="eds">الفرع</label><select id="eds"><option value="0">بدون فرع</option>${store.sc.filter((b) => b.c === x.c).map((b) => `<option value="${b.i}" ${b.i === x.s ? 'selected' : ''}>${esc(b.l)}</option>`).join('')}</select>` : ''}` : ''}<p class="msg">${esc(edErr)}</p><div class="srow2"><button class="btn" id="edsv" type="button">حفظ التعديل</button><button class="btn ghost" id="edcx" type="button">إلغاء</button></div></div>` : `${dayHead(x, list)}<div class="row lrow ${rowOpen === x.i || delId === x.i ? 'open' : ''}" data-open="${x.i}"><div class="ri"><span class="ico">${ic(rowIc(x))}</span><div><b>${rowT(x)}</b></div></div><div style="text-align:end"><b class="${x.k === 'i' ? 'ok' : ''}">${x.k === 'i' ? '+' : '-'}${fmt(x.a)}</b>${rowOpen === x.i || delId === x.i ? `<div class="lact"><button class="btn ghost" data-ed="${x.i}" type="button">تعديل</button> <button class="btn ghost" data-del="${x.i}" type="button">${delId === x.i ? 'تأكيد الحذف' : 'حذف'}</button></div>` : ''}</div></div>`).join('')}
+  ${list.length === 0 ? '<p class="sub">مفيش حركات في الشهر ده.</p>' : list.map((x) => edId === x.i ? `<div class="card edit"><b>تعديل حركة</b><label for="eda">المبلغ (جنيه)</label><input id="eda" type="text" inputmode="decimal" value="${x.a}"><label for="edn">الملاحظة</label><input id="edn" type="text" maxlength="30" value="${esc(x.n || '')}"><label for="edd">اليوم من الشهر</label><input id="edd" type="text" inputmode="numeric" value="${x.d}">${x.k === 'o' ? `<label for="edc">التصنيف</label><select id="edc">${CATS.map((c) => `<option value="${c.v}" ${c.v === x.c ? 'selected' : ''}>${c.l}</option>`).join('')}</select>${subList(x.c).length ? `<label for="eds">الفرع</label><select id="eds"><option value="0">بدون فرع</option>${subList(x.c).map((b) => `<option value="${b.i}" ${b.i === x.s ? 'selected' : ''}>${esc(b.l)}</option>`).join('')}</select>` : ''}` : ''}<p class="msg">${esc(edErr)}</p><div class="srow2"><button class="btn" id="edsv" type="button">حفظ التعديل</button><button class="btn ghost" id="edcx" type="button">إلغاء</button></div></div>` : `${dayHead(x, list)}<div class="row lrow ${rowOpen === x.i || delId === x.i ? 'open' : ''}" data-open="${x.i}"><div class="ri"><span class="ico">${ic(rowIc(x))}</span><div><b>${rowT(x)}</b></div></div><div style="text-align:end"><b class="${x.k === 'i' ? 'ok' : ''}">${x.k === 'i' ? '+' : '-'}${fmt(x.a)}</b>${rowOpen === x.i || delId === x.i ? `<div class="lact"><button class="btn ghost" data-ed="${x.i}" type="button">تعديل</button> <button class="btn ghost" data-del="${x.i}" type="button">${delId === x.i ? 'تأكيد الحذف' : 'حذف'}</button></div>` : ''}</div></div>`).join('')}
   <p class="sub" style="font-size:13px">${list.length} حركة في الشهر ده.</p></section>`);
   bindMonth();
   document.querySelectorAll('[data-open]').forEach((r) => r.onclick = (ev) => { if (ev.target.closest('button')) return; const id = +r.dataset.open; rowOpen = rowOpen === id ? null : id; delId = null; render(); });
@@ -819,7 +838,7 @@ function monthReport() {
   <div class="card"><div class="facts"><div><span>إجمالي الدخل</span><b>${fmt(s.total)}</b></div><div><span>المصروف</span><b>${fmt(s.spent)}</b></div><div><span>الادخار</span><b>${fmt(s.sv)}</b></div><div><span>المتبقي</span><b class="${left < 0 ? 'bad' : 'ok'}">${fmt(left)}</b></div><div><span>متوسط المصروف في اليوم</span><b>${fmt(s.spent / Math.max(1, days))}</b></div><div><span>عدد الحركات</span><b>${s.mine.length}</b></div></div>
   <p class="sub">${diff === null ? 'مفيش شهر قبله للمقارنة.' : diff > 0 ? 'صرفت أكتر من الشهر اللي فات بـ ' + diff + '٪ (' + fmt(s.spent - ps.spent) + ').' : diff < 0 ? 'صرفت أقل من الشهر اللي فات بـ ' + (-diff) + '٪ (' + fmt(ps.spent - s.spent) + ').' : 'نفس مصروف الشهر اللي فات.'}</p></div>
   ${cats.length ? `<section><h2>راح فين</h2><div class="card">${hbars(cats)}</div></section>` : ''}
-  ${(() => { const bm = {}; s.outs.filter((x) => x.c !== 'save' && subOf(x)).forEach((x) => { bm[x.s] = (bm[x.s] || 0) + x.a; }); const rows = Object.keys(bm).map((k) => ({ b: store.sc.find((b) => b.i === +k), v: bm[k] })).sort((p, q) => q.v - p.v); return rows.length ? `<section><h2>الفروع</h2>${rows.map((r) => `<div class="row"><div class="ri"><span class="ico">${ic(r.b.g || r.b.c)}</span><div><b>${esc(r.b.l)}</b><small>${esc(catLabel(r.b.c))}</small></div></div><b>${fmt(r.v)}</b></div>`).join('')}</section>` : ''; })()}
+  ${(() => { const bm = {}; s.outs.filter((x) => x.c !== 'save' && subOf(x)).forEach((x) => { bm[x.s] = (bm[x.s] || 0) + x.a; }); const rows = Object.keys(bm).map((k) => ({ b: store.sc.concat(Object.keys(PRESETS).flatMap(subList)).find((b) => b.i === +k), v: bm[k] })).filter((r) => r.b).sort((p, q) => q.v - p.v); return rows.length ? `<section><h2>الفروع</h2>${rows.map((r) => `<div class="row"><div class="ri"><span class="ico">${ic(r.b.g || r.b.c)}</span><div><b>${esc(r.b.l)}</b><small>${esc(catLabel(r.b.c))}</small></div></div><b>${fmt(r.v)}</b></div>`).join('')}</section>` : ''; })()}
   ${big.length ? `<section><h2>أكبر مصاريف</h2>${big.map((x) => `<div class="row"><div class="ri"><span class="ico">${ic(rowIc(x))}</span><div><b>${rowT(x)}</b><small>يوم ${x.d}</small></div></div><b>${fmt(x.a)}</b></div>`).join('')}</section>` : ''}
   ${br.length ? `<section><h2>الميزانية</h2>${br.map((x) => `<div class="row"><div><b>${esc(x.l)}</b><small>${fmt(x.used)} من ${fmt(x.lim)}</small></div><span class="${x.pct > 100 ? 'bad' : 'ok'}">${x.pct > 100 ? 'عدّيت بـ ' + fmt(x.used - x.lim) : 'باقي ' + fmt(x.lim - x.used)}</span></div>`).join('')}</section>` : ''}
   ${store.gl.length ? `<section><h2>أهداف الادخار</h2>${store.gl.map((g, ix) => { const sv = goalSaved(g, ix); return `<div class="row"><div><b>${esc(g.n)}</b><small>${fmt(sv)} من ${fmt(g.t)}</small></div><b>${Math.min(100, Math.round(sv / g.t * 100))}٪</b></div>`; }).join('')}</section>` : ''}
@@ -1033,4 +1052,4 @@ onAuthStateChanged(auth, (u) => {
   const go = () => { document.removeEventListener('pointerup', go, true); if (user && Notification.permission === 'default') pushOn(); };
   document.addEventListener('pointerup', go, true);
 });
-// v29
+// v30
