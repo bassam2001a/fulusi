@@ -196,3 +196,8 @@ input[type=range]{accent-color:var(--teal)}
 .chip:active,.cbtn:active,.btn:active,.go:active{transform:scale(.96)}
 .lrow{transition:background-color .2s}
 }
+.sbtn{display:inline-flex;align-items:center;gap:6px}
+.sbtn .ic,.sic .ic{width:16px;height:16px}
+.subs{flex-wrap:wrap}
+.subadd{margin:8px 0;padding:10px;border:1px dashed var(--bd);border-radius:12px}
+.subadd input{width:100%;margin-bottom:8px}
