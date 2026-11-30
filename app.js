@@ -795,7 +795,8 @@ function stTxt(x) {
   return ['موقوف', 'bad'];
 }
 const dfmt = (t) => { const m = tms(t); return m ? new Date(m).toLocaleDateString('en-GB') : '-'; };
-async function admDo(fn, msg) { try { await fn(); admMsg = msg; } catch (e) { admMsg = 'فشلت العملية: ' + (e.code || ''); } render(); }
+let fastMsg = false;
+async function admDo(fn, msg) { try { await fn(); admMsg = typeof msg === 'function' ? msg() : msg; } catch (e) { admMsg = 'فشلت العملية: ' + (e.code || ''); } render(); }
 function adminView() {
   const c = cfg || { sub: false, trial: 14, msg: '' };
   const gn = Object.assign({ r: 1, b: 1, c: 1, t: 1, hr: 21 }, c.n || {}); gn.hr = +gn.hr || 21;
@@ -816,13 +817,13 @@ function adminView() {
   <label for="bto">لمين</label><select id="bto"><option value="all">كل المستخدمين</option>${rows.map((x) => `<option value="${x.id}">${esc(x.email || x.id.slice(0, 8))}</option>`).join('')}</select>
   <label for="btt">العنوان</label><input id="btt" type="text" maxlength="60">
   <label for="btb">الرسالة</label><input id="btb" type="text" maxlength="160">
-  <button class="btn sec" id="bsend" type="button">ابعت</button><p class="sub" style="font-size:13px">بيتبعت مع أقرب دورة إرسال (ممكن تاخد لحد ساعتين) لمين فعّل التنبيهات.</p></section>
+  <button class="btn sec" id="bsend" type="button">ابعت</button><p class="sub" style="font-size:13px">بيتبعت فوراً تقريباً (دقيقة) لمين فعّل التنبيهات.</p></section>
   <section><p class="eyebrow">المستخدمين</p>${rows.map((x) => { const [t, k] = stTxt(x); return `<div class="adm-u"><div><b dir="ltr">${esc(x.email || x.id.slice(0, 8))}</b><small>سجل ${dfmt(x.start)} · آخر دخول ${dfmt(x.last)} · ${+x.n || 0} مرة</small><span class="tag ${k}">${t}</span></div><div class="adm-a"><button type="button" data-a="m" data-id="${x.id}">اشتراك 30 يوم</button><button type="button" data-a="y" data-id="${x.id}">سنة</button><button type="button" data-a="f" data-id="${x.id}">مجاني</button><button type="button" data-a="e" data-id="${x.id}">+7 تجربة</button><button type="button" data-a="s" data-id="${x.id}">إيقاف</button></div></div>`; }).join('') || '<p class="sub">مفيش مستخدمين لسه.</p>'}</section>`);
   $('#asw').onclick = () => { if (!confirm(c.sub ? 'تقفل وضع الاشتراك؟ الكل هيرجع يستخدم مجاناً.' : 'تشغل وضع الاشتراك؟ اللي تجربته خلصت هيتوقف عن التسجيل.')) return; admDo(() => setDoc(doc(db, 'config', 'app'), { sub: !c.sub, trial: +c.trial || 14, msg: c.msg || '' }, { merge: true }), c.sub ? 'اتقفل ✓' : 'اتشغل ✓'); };
   $('#asave').onclick = () => { const t = parseInt(digits($('#atr').value), 10); if (!(t >= 1 && t <= 365)) { admMsg = 'أيام التجربة من 1 لـ 365.'; return render(); } admDo(() => setDoc(doc(db, 'config', 'app'), { sub: !!c.sub, trial: t, msg: $('#amg').value.trim().slice(0, 120) }, { merge: true }), 'اتحفظت ✓'); };
   document.querySelectorAll('[data-gn]').forEach((b) => b.onclick = () => { const k = b.dataset.gn; admDo(() => setDoc(doc(db, 'config', 'app'), { n: { [k]: gn[k] ? 0 : 1 } }, { merge: true }), 'اتحفظ ✓'); });
   document.querySelectorAll('[data-ghr]').forEach((b) => b.onclick = () => admDo(() => setDoc(doc(db, 'config', 'app'), { n: { hr: +b.dataset.ghr } }, { merge: true }), 'اتحفظ ✓'));
-  $('#bsend').onclick = () => { const t = $('#btt').value.trim(), m = $('#btb').value.trim(), to = $('#bto').value; if (!t || !m) { admMsg = 'اكتب العنوان والرسالة.'; return render(); } if (!confirm('تبعت الإشعار ' + (to === 'all' ? 'لكل المستخدمين؟' : 'للمستخدم ده؟'))) return; admDo(() => setDoc(doc(collection(db, 'bc')), { t: t.slice(0, 60), b: m.slice(0, 160), to, at: serverTimestamp(), done: 0 }), 'اتسجل، هيوصل مع أقرب دورة إرسال (لحد ساعتين) ✓'); };
+  $('#bsend').onclick = () => { const t = $('#btt').value.trim(), m = $('#btb').value.trim(), to = $('#bto').value; if (!t || !m) { admMsg = 'اكتب العنوان والرسالة.'; return render(); } if (!confirm('تبعت الإشعار ' + (to === 'all' ? 'لكل المستخدمين؟' : 'للمستخدم ده؟'))) return; admDo(async () => { await setDoc(doc(collection(db, 'bc')), { t: t.slice(0, 60), b: m.slice(0, 160), to, at: serverTimestamp(), done: 0 }); let fast = false; try { const c = await getDoc(doc(db, 'bc', '_cfg')); const tk = c.exists() && c.data().tok; if (tk) { const r = await fetch('https://api.github.com/repos/bassam2001a/fulusi/actions/workflows/push.yml/dispatches', { method: 'POST', headers: { Authorization: 'Bearer ' + tk, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }) }); fast = r.status === 204; } } catch (e) {} fastMsg = fast; }, () => fastMsg ? 'اتسجل وبدأ الإرسال دلوقتي، يوصل خلال دقيقة تقريباً ✓' : 'اتسجل، هيوصل مع أقرب دورة إرسال (لحد ساعتين) ✓'); };
   document.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => {
     const x = allSubs.find((y) => y.id === b.dataset.id); if (!x) return; const r = doc(db, 'subs', x.id), a = b.dataset.a, now = Date.now();
     if (a === 'm') admDo(() => updateDoc(r, { plan: 'active', until: now + 30 * DAY }), 'اتفعّل 30 يوم ✓');
