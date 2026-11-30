@@ -134,3 +134,17 @@ input[type=range]{accent-color:var(--teal)}
 .mi>.ic{color:var(--ink3)}
 .backl{display:inline-flex;align-items:center;gap:6px;margin:10px 0 0;color:var(--teal);text-decoration:none;font-weight:600;min-height:44px}
 .backl .ic{transform:scaleX(-1);width:20px;height:20px}
+
+/* ui v3 */
+.allow{background:var(--tealbg);border-radius:16px;padding:14px 16px;margin:14px 0 4px;text-align:center}
+.allow small{display:block;color:var(--ink2)}
+.allow b{display:block;font-size:34px;line-height:1.2;color:var(--teal)}
+.allow b.bad{color:var(--red)}
+.qline{display:flex;gap:8px;margin:10px 0 0;align-items:stretch}
+.qline input{flex:1;min-width:0}
+.qline .mic,.qline .go{border:0;border-radius:10px;min-height:44px;cursor:pointer;font:inherit;font-weight:700}
+.qline .mic{width:48px;background:var(--sand);color:var(--ink);display:flex;align-items:center;justify-content:center}
+.qline .mic.rec{background:var(--red);color:#fff}
+.qline .go{padding:0 18px;background:var(--btn);color:var(--btnt)}
+.qhint{font-size:12.5px;color:var(--ink3);margin:6px 2px 0;min-height:20px}
+.parts.show-gm .ps.p-gm{display:block}
