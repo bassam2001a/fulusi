@@ -20,7 +20,10 @@ const CATS = [
   { v: 'bills', l: 'فواتير واشتراكات', b: 'need' }, { v: 'study', l: 'تعليم وكورسات', b: 'need' },
   { v: 'fun', l: 'ترفيه', b: 'want' }, { v: 'other', l: 'أخرى', b: 'want' }, { v: 'save', l: 'ادخار', b: 'save' }
 ];
-const EMPTY = () => ({ inc: 0, gn: '', gt: 0, np: 50, sp: 20, e: [], nx: 1, bg: {}, rc: [], gl: [], qk: [], db: [], gm: [], bk: {}, th: 'auto' });
+const SUBIC = ['wifi', 'phone', 'book', 'car', 'cup', 'home', 'bolt', 'star'];
+const subOf = (x) => x && x.s && store && store.sc ? store.sc.find((b) => b.i === x.s && b.c === x.c) : null;
+const rowIc = (x) => { if (x.k === 'i') return 'in'; const b = subOf(x); return b && b.g ? b.g : x.c; };
+const EMPTY = () => ({ inc: 0, gn: '', gt: 0, np: 50, sp: 20, e: [], nx: 1, bg: {}, rc: [], gl: [], qk: [], db: [], gm: [], bk: {}, sc: [], th: 'auto' });
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28,7 +31,7 @@ const fmt = (n) => Math.round(n).toLocaleString('en-US') + ' ج';
 const digits = (s) => String(s).replace(/[٠-٩]/g, (c) => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[٫,]/g, '.');
 const num = (s) => { const v = parseFloat(digits(s)); return Number.isFinite(v) && v > 0 ? v : 0; };
 const bOf = (c) => (store && store.bk && store.bk[c]) || (CATS.find((x) => x.v === c) || {}).b;
-const rowT = (x) => x.k === 'i' ? esc(x.n || 'دخل إضافي') : esc(catLabel(x.c)) + (x.n ? ' · ' + esc(x.n) : '');
+const rowT = (x) => x.k === 'i' ? esc(x.n || 'دخل إضافي') : esc(catLabel(x.c)) + (subOf(x) ? ' › ' + esc(subOf(x).l) : '') + (x.n ? ' · ' + esc(x.n) : '');
 const catLabel = (c) => (CATS.find((x) => x.v === c) || { l: 'دخل إضافي' }).l;
 const mkey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
 const now = new Date(); const THIS = mkey(now);
@@ -62,7 +65,7 @@ function clean(p) {
   s.inc = Math.max(0, +p.inc || 0); s.gn = String(p.gn || '').slice(0, 40); s.gt = Math.max(0, +p.gt || 0);
   s.np = Math.min(90, Math.max(10, +p.np || 50)); s.sp = Math.min(60, Math.max(0, +p.sp || 20));
   s.e = (Array.isArray(p.e) ? p.e : []).filter((x) => x && typeof x.a === 'number' && typeof x.m === 'string' && (x.k === 'o' || x.k === 'i'))
-    .map((x) => { const o = { i: +x.i || 0, m: x.m, d: +x.d || 1, k: x.k, c: String(x.c), a: x.a, n: String(x.n || '').slice(0, 30) }; if (x.r) o.r = +x.r; if (x.g) o.g = +x.g; return o; });
+    .map((x) => { const o = { i: +x.i || 0, m: x.m, d: +x.d || 1, k: x.k, c: String(x.c), a: x.a, n: String(x.n || '').slice(0, 30) }; if (x.r) o.r = +x.r; if (x.g) o.g = +x.g; if (+x.s > 0) o.s = +x.s; return o; });
   const okc = (c) => CATS.some((x) => x.v === c);
   if (p.bg && typeof p.bg === 'object') for (const c of Object.keys(p.bg)) if (okc(c) && c !== 'save' && +p.bg[c] > 0) s.bg[c] = +p.bg[c];
   s.rc = (Array.isArray(p.rc) ? p.rc : []).filter((x) => x && okc(x.c) && +x.a > 0).map((x) => ({ i: +x.i || 0, c: x.c, a: +x.a, n: String(x.n || '').slice(0, 30), d: Math.min(28, Math.max(1, +x.d || 1)), sm: String(x.sm || '') }));
@@ -74,6 +77,7 @@ function clean(p) {
   s.db = (Array.isArray(p.db) ? p.db : []).filter((x) => x && +x.t > 0 && (x.w === 'me' || x.w === 'them')).map((x) => ({ i: +x.i || 0, w: x.w, p: String(x.p || '').slice(0, 30), t: +x.t, mo: Math.max(0, +x.mo || 0), dd: Math.min(28, Math.max(0, +x.dd || 0)), n: String(x.n || '').slice(0, 40), sd: dparse(x.sd) ? x.sd : '', ed: dparse(x.ed) ? x.ed : '', py: (Array.isArray(x.py) ? x.py : []).filter((y) => y && +y.a > 0).map((y) => { const o = { m: String(y.m || ''), d: +y.d || 1, a: +y.a }; if (+y.e > 0) o.e = +y.e; return o; }).slice(-300) }));
   s.gm = (Array.isArray(p.gm) ? p.gm : []).filter((x) => x && +x.a > 0 && +x.m >= 2).map((x) => ({ i: +x.i || 0, n: String(x.n || 'جمعية').slice(0, 24), a: +x.a, m: Math.min(60, Math.max(2, Math.round(+x.m))), t: Math.min(60, Math.max(1, Math.round(+x.t) || 1)), s: String(x.s || ''), sd: dparse(x.sd) ? x.sd : '', ed: dparse(x.ed) ? x.ed : '' }));
   s.bk = {}; if (p.bk && typeof p.bk === 'object') for (const c of Object.keys(p.bk)) if (okc(c) && c !== 'save' && (p.bk[c] === 'need' || p.bk[c] === 'want')) s.bk[c] = p.bk[c];
+  s.sc = (Array.isArray(p.sc) ? p.sc : []).filter((x) => x && +x.i > 0 && okc(x.c) && x.c !== 'save' && String(x.l || '').trim()).map((x) => ({ i: +x.i, c: x.c, l: String(x.l).trim().slice(0, 20), g: SUBIC.includes(x.g) ? x.g : '' })).slice(0, 200);
   s.th = p.th === 'dark' || p.th === 'light' ? p.th : 'auto';
   idfix(s.rc); idfix(s.gl); idfix(s.qk); idfix(s.db); idfix(s.gm);
   s.nx = Math.max(+p.nx || 1, s.e.reduce((m, x) => Math.max(m, x.i), 0) + 1);
@@ -339,6 +343,14 @@ const IC = {
   fun: '<path d="M12 2l3 7 7 .5-5 5 1.5 7.5-6.5-4-6.5 4L7 14.5l-5-5L9 9z"/>',
   other: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
   save: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',
+  wifi: '<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/>',
+  phone: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+  book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5"/>',
+  car: '<path d="M3 17h18M5 17l1.5-6h11L19 17M7 17v2M17 17v2"/>',
+  cup: '<path d="M5 8h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 9h2a2 2 0 0 1 0 4h-2"/>',
+  home: '<path d="M4 11l8-7 8 7v9H4z"/>',
+  bolt: '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>',
+  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
   in: '<path d="M12 4v14M6 12l6 6 6-6"/>',
   print: '<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -360,9 +372,16 @@ try { const t0 = localStorage.getItem('fulusi.th'); if (t0) document.documentEle
 /* ---- quick-add sheet ---- */
 let sh = null;
 function openSheet() { if (!access().ok) { toast(BLOCKMSG); return; } let lc = 'food'; try { const v = localStorage.getItem('fulusi.lc'); if (CATS.some((c) => c.v === v)) lc = v; } catch (e) {}
-  sh = { kind: 'o', cat: lc, goal: 0, yest: false, amt: '', note: '' }; drawSheet(); setTimeout(() => { const a = $('#samt'); if (a) a.focus(); }, 60); }
+  sh = { kind: 'o', cat: lc, goal: 0, yest: false, amt: '', note: '', sub: 0, adding: false, nl: '', ng: '' }; drawSheet(); setTimeout(() => { const a = $('#samt'); if (a) a.focus(); }, 60); }
 function closeSheet() { sh = null; drawSheet(); }
 function keepSheet() { if (!sh) return; const a = $('#samt'), n = $('#snote'); if (a) sh.amt = a.value; if (n) sh.note = n.value; }
+function subHtml() {
+  if (!sh || sh.kind !== 'o' || sh.cat === 'save') return '';
+  const bs = store.sc.filter((b) => b.c === sh.cat);
+  const chips = bs.map((b) => `<button type="button" class="chip sbtn ${b.i === sh.sub ? 'on' : ''}" data-sub="${b.i}">${ic(b.g || sh.cat)}<span>${esc(b.l)}</span></button>`).join('');
+  const add = sh.adding ? `<div class="subadd"><input id="snl" type="text" maxlength="20" autocomplete="off" placeholder="اسم الفرع (مثلا: إنترنت)" value="${esc(sh.nl)}"><div class="chips">${SUBIC.map((g) => `<button type="button" class="chip sic ${sh.ng === g ? 'on' : ''}" data-sg="${g}" aria-label="${g}">${ic(g)}</button>`).join('')}</div><div class="srow2"><button class="btn" id="sadd" type="button">أضف الفرع</button><button class="btn ghost" id="sacx" type="button">إلغاء</button></div></div>` : '';
+  return `<label>فرع (اختياري)</label><div class="chips subs">${chips}<button type="button" class="chip" id="snew">+ فرع جديد</button></div>${add}`;
+}
 function drawSheet() {
   const el = $('#sheet'); if (!el) return;
   if (!sh) { el.innerHTML = ''; document.body.classList.remove('lock'); return; }
@@ -373,6 +392,7 @@ function drawSheet() {
   <div class="amtbox"><input id="samt" class="amt" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(sh.amt)}"><span>جنيه</span></div>
   <div class="chips qamt">${[10, 20, 50, 100, 200].map((v) => `<button type="button" class="chip ${String(sh.amt) === String(v) ? 'on' : ''}" data-qamt="${v}">${v}</button>`).join('')}</div>
   ${sh.kind === 'o' ? `<div class="cgrid">${CATS.map((c) => `<button type="button" class="cbtn ${c.v === sh.cat ? 'on' : ''}" data-sc="${c.v}">${ic(c.v)}<span>${c.l}</span></button>`).join('')}</div>` : ''}
+  ${subHtml()}
   ${goalChips}
   <input id="snote" type="text" maxlength="30" autocomplete="off" placeholder="ملاحظة (اختياري)" value="${esc(sh.note)}">
   <div class="chips" style="margin-top:10px"><button type="button" class="chip ${sh.yest ? '' : 'on'}" data-sd="0">النهارده</button><button type="button" class="chip ${sh.yest ? 'on' : ''}" data-sd="1">امبارح</button></div>
@@ -381,7 +401,12 @@ function drawSheet() {
   <p class="msg bad" id="smsg2"></p></div>`;
   $('#scrim').onclick = closeSheet; $('#sx').onclick = closeSheet;
   document.querySelectorAll('[data-sk]').forEach((b) => b.onclick = () => { keepSheet(); sh.kind = b.dataset.sk; drawSheet(); });
-  document.querySelectorAll('[data-sc]').forEach((b) => b.onclick = () => { keepSheet(); sh.cat = b.dataset.sc; drawSheet(); });
+  document.querySelectorAll('[data-sc]').forEach((b) => b.onclick = () => { keepSheet(); sh.cat = b.dataset.sc; sh.sub = 0; sh.adding = false; drawSheet(); });
+  document.querySelectorAll('[data-sub]').forEach((b) => b.onclick = () => { keepSheet(); const v = +b.dataset.sub; sh.sub = sh.sub === v ? 0 : v; drawSheet(); });
+  const sn = $('#snew'); if (sn) sn.onclick = () => { keepSheet(); sh.adding = true; drawSheet(); setTimeout(() => { const i = $('#snl'); if (i) i.focus(); }, 60); };
+  const sx2 = $('#sacx'); if (sx2) sx2.onclick = () => { keepSheet(); sh.adding = false; drawSheet(); };
+  document.querySelectorAll('[data-sg]').forEach((b) => b.onclick = () => { keepSheet(); sh.nl = $('#snl').value; sh.ng = sh.ng === b.dataset.sg ? '' : b.dataset.sg; drawSheet(); });
+  const sa = $('#sadd'); if (sa) sa.onclick = () => { keepSheet(); const l = $('#snl').value.trim().slice(0, 20); if (!l) { $('#smsg2').textContent = 'اكتب اسم الفرع.'; return; } const ex = store.sc.find((b) => b.c === sh.cat && b.l === l); const id = ex ? ex.i : nid(store.sc); sh.sub = id; sh.adding = false; sh.nl = ''; const g = sh.ng; sh.ng = ''; drawSheet(); if (!ex) save({ ...store, sc: [...store.sc, { i: id, c: sh.cat, l, g }] }); };
   document.querySelectorAll('[data-qamt]').forEach((b) => b.onclick = () => { keepSheet(); sh.amt = b.dataset.qamt; drawSheet(); });
   document.querySelectorAll('[data-sd]').forEach((b) => b.onclick = () => { keepSheet(); sh.yest = b.dataset.sd === '1'; drawSheet(); });
   document.querySelectorAll('[data-chips=sgoal] .chip').forEach((b) => b.onclick = () => { keepSheet(); sh.goal = +b.dataset.v; drawSheet(); });
@@ -390,6 +415,7 @@ function drawSheet() {
     keepSheet(); const a = num(sh.amt); if (!a) { $('#smsg2').textContent = 'اكتب مبلغ أكبر من صفر.'; return; }
     let d = now.getDate(), m = THIS; if (sh.yest) { const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1); m = mkey(y); d = y.getDate(); }
     const e = { i: store.nx, m, d, k: sh.kind, c: sh.kind === 'i' ? 'in' : sh.cat, a, n: sh.note.trim().slice(0, 30) };
+    if (sh.kind === 'o' && sh.cat !== 'save' && sh.sub && store.sc.some((b) => b.i === sh.sub && b.c === sh.cat)) e.s = sh.sub;
     if (sh.kind === 'o' && sh.cat === 'save' && store.gl.length) e.g = store.gl.some((g) => g.i === sh.goal) ? sh.goal : store.gl[0].i;
     try { if (e.k === 'o') localStorage.setItem('fulusi.lc', e.c); } catch (er) {}
     toast('اتسجل ✓' + (e.k === 'o' ? budgetNote(e.c) : '')); sh = null; drawSheet();
@@ -561,7 +587,7 @@ function homeView() {
   ${(() => { const bad = budgetRows(THIS).filter((x) => x.pct >= 80); return bad.length ? `<div class="warn">${bad.map((x) => `<b>${x.pct >= 100 ? 'عديت' : 'قربت من'} ميزانية ${esc(x.l)}</b>: ${fmt(x.used)} من ${fmt(x.lim)} (${Math.round(x.pct)}٪)`).join('<br>')}</div>` : ''; })()}
   ${gdue.length ? `<div class="warn">${gdue.map((x) => `<b>قسط جمعية ${esc(x.g.n)}</b> ${fmt(x.g.a)} (الشهر ${x.k} من ${x.g.m})${x.mine ? ' · الشهر ده دورك تقبض ' + fmt(x.g.a * x.g.m) : ''}`).join('<br>')}<br><a href="#setup:gm">افتح الجمعيات</a></div>` : ''}
   ${due.length ? `<div class="warn">${due.map((x) => `<b>قسط ${x.w === 'me' ? 'عليك' : 'ليك'}: ${esc(x.p)}</b> ${fmt(x.mo)}${x.dd ? ' يوم ' + x.dd : ''}`).join('<br>')}<br><a href="#debts">افتح الديون</a></div>` : ''}
-  ${recent.length ? `<section><p class="eyebrow">آخر حركاتك</p><h2>الأخيرة</h2>${recent.map((x) => `<div class="row"><div class="ri"><span class="ico">${ic(x.k === 'i' ? 'in' : x.c)}</span><div><b>${rowT(x)}</b><small>يوم ${x.d}</small></div></div><b class="${x.k === 'i' ? 'ok' : ''}">${x.k === 'i' ? '+' : '-'}${fmt(x.a)}</b></div>`).join('')}</section>` : ''}
+  ${recent.length ? `<section><p class="eyebrow">آخر حركاتك</p><h2>الأخيرة</h2>${recent.map((x) => `<div class="row"><div class="ri"><span class="ico">${ic(rowIc(x))}</span><div><b>${rowT(x)}</b><small>يوم ${x.d}</small></div></div><b class="${x.k === 'i' ? 'ok' : ''}">${x.k === 'i' ? '+' : '-'}${fmt(x.a)}</b></div>`).join('')}</section>` : ''}
   ${store.gl.length ? `<section><p class="eyebrow">أهدافك</p><h2>الادخار</h2><div class="card">${store.gl.map((g, ix) => { const sv = goalSaved(g, ix), p = Math.min(100, sv / g.t * 100); return `<div class="hb"><div class="t"><span>${esc(g.n)}</span><b>${fmt(sv)} / ${fmt(g.t)} (${Math.round(p)}٪)</b></div><div class="b"><i style="width:${Math.max(2, p)}%"></i></div></div>`; }).join('')}</div></section>` : ''}
   ${s.total > 0 ? `<section><p class="eyebrow">الحدود المقترحة</p><h2>ضروريات ورغبات وادخار</h2>
   ${r(1, `ضروريات (${store.np}٪)`, `الحد ${fmt(need)}، صرفت ${fmt(s.bucket('need'))}`, fmt(need - s.bucket('need')), s.bucket('need') <= need)}
@@ -749,7 +775,7 @@ function logView() {
   const s = stats(viewMonth);
   const list = [...s.mine].sort((a, b) => b.d - a.d || b.i - a.i);
   shell(`<section><p class="eyebrow">${mname(viewMonth)}</p><h2>كل حركاتك</h2>${monthPicker()}
-  ${list.length === 0 ? '<p class="sub">مفيش حركات في الشهر ده.</p>' : list.map((x) => edId === x.i ? `<div class="card edit"><b>تعديل حركة</b><label for="eda">المبلغ (جنيه)</label><input id="eda" type="text" inputmode="decimal" value="${x.a}"><label for="edn">الملاحظة</label><input id="edn" type="text" maxlength="30" value="${esc(x.n || '')}"><label for="edd">اليوم من الشهر</label><input id="edd" type="text" inputmode="numeric" value="${x.d}">${x.k === 'o' ? `<label for="edc">التصنيف</label><select id="edc">${CATS.map((c) => `<option value="${c.v}" ${c.v === x.c ? 'selected' : ''}>${c.l}</option>`).join('')}</select>` : ''}<p class="msg">${esc(edErr)}</p><div class="srow2"><button class="btn" id="edsv" type="button">حفظ التعديل</button><button class="btn ghost" id="edcx" type="button">إلغاء</button></div></div>` : `${dayHead(x, list)}<div class="row lrow ${rowOpen === x.i || delId === x.i ? 'open' : ''}" data-open="${x.i}"><div class="ri"><span class="ico">${ic(x.k === 'i' ? 'in' : x.c)}</span><div><b>${rowT(x)}</b></div></div><div style="text-align:end"><b class="${x.k === 'i' ? 'ok' : ''}">${x.k === 'i' ? '+' : '-'}${fmt(x.a)}</b>${rowOpen === x.i || delId === x.i ? `<div class="lact"><button class="btn ghost" data-ed="${x.i}" type="button">تعديل</button> <button class="btn ghost" data-del="${x.i}" type="button">${delId === x.i ? 'تأكيد الحذف' : 'حذف'}</button></div>` : ''}</div></div>`).join('')}
+  ${list.length === 0 ? '<p class="sub">مفيش حركات في الشهر ده.</p>' : list.map((x) => edId === x.i ? `<div class="card edit"><b>تعديل حركة</b><label for="eda">المبلغ (جنيه)</label><input id="eda" type="text" inputmode="decimal" value="${x.a}"><label for="edn">الملاحظة</label><input id="edn" type="text" maxlength="30" value="${esc(x.n || '')}"><label for="edd">اليوم من الشهر</label><input id="edd" type="text" inputmode="numeric" value="${x.d}">${x.k === 'o' ? `<label for="edc">التصنيف</label><select id="edc">${CATS.map((c) => `<option value="${c.v}" ${c.v === x.c ? 'selected' : ''}>${c.l}</option>`).join('')}</select>${store.sc.some((b) => b.c === x.c) ? `<label for="eds">الفرع</label><select id="eds"><option value="0">بدون فرع</option>${store.sc.filter((b) => b.c === x.c).map((b) => `<option value="${b.i}" ${b.i === x.s ? 'selected' : ''}>${esc(b.l)}</option>`).join('')}</select>` : ''}` : ''}<p class="msg">${esc(edErr)}</p><div class="srow2"><button class="btn" id="edsv" type="button">حفظ التعديل</button><button class="btn ghost" id="edcx" type="button">إلغاء</button></div></div>` : `${dayHead(x, list)}<div class="row lrow ${rowOpen === x.i || delId === x.i ? 'open' : ''}" data-open="${x.i}"><div class="ri"><span class="ico">${ic(rowIc(x))}</span><div><b>${rowT(x)}</b></div></div><div style="text-align:end"><b class="${x.k === 'i' ? 'ok' : ''}">${x.k === 'i' ? '+' : '-'}${fmt(x.a)}</b>${rowOpen === x.i || delId === x.i ? `<div class="lact"><button class="btn ghost" data-ed="${x.i}" type="button">تعديل</button> <button class="btn ghost" data-del="${x.i}" type="button">${delId === x.i ? 'تأكيد الحذف' : 'حذف'}</button></div>` : ''}</div></div>`).join('')}
   <p class="sub" style="font-size:13px">${list.length} حركة في الشهر ده.</p></section>`);
   bindMonth();
   document.querySelectorAll('[data-open]').forEach((r) => r.onclick = (ev) => { if (ev.target.closest('button')) return; const id = +r.dataset.open; rowOpen = rowOpen === id ? null : id; delId = null; render(); });
@@ -758,7 +784,7 @@ function logView() {
   if ($('#edsv')) $('#edsv').onclick = () => {
     const a = num($('#eda').value), d = parseInt(digits($('#edd').value), 10); if (!a) { edErr = 'اكتب مبلغ صحيح.'; return render(); } if (!(d >= 1 && d <= 31)) { edErr = 'اليوم من 1 لـ 31.'; return render(); }
     const id = edId, n = $('#edn').value.trim().slice(0, 30), c = $('#edc') ? $('#edc').value : null; edId = null;
-    save({ ...store, e: store.e.map((x) => x.i === id ? { ...x, a, d, n, c: c || x.c } : x) });
+    save({ ...store, e: store.e.map((x) => { if (x.i !== id) return x; const y = { ...x, a, d, n, c: c || x.c }; const sv = $('#eds') ? +$('#eds').value : x.s; if (y.c !== x.c || !sv) delete y.s; else y.s = sv; return y; }) });
   };
   document.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => { const id = +b.dataset.del; if (delId === id) { delId = null; save({ ...store, e: store.e.filter((x) => x.i !== id) }); } else { delId = id; render(); } });
 }
@@ -787,7 +813,8 @@ function monthReport() {
   <div class="card"><div class="facts"><div><span>إجمالي الدخل</span><b>${fmt(s.total)}</b></div><div><span>المصروف</span><b>${fmt(s.spent)}</b></div><div><span>الادخار</span><b>${fmt(s.sv)}</b></div><div><span>المتبقي</span><b class="${left < 0 ? 'bad' : 'ok'}">${fmt(left)}</b></div><div><span>متوسط المصروف في اليوم</span><b>${fmt(s.spent / Math.max(1, days))}</b></div><div><span>عدد الحركات</span><b>${s.mine.length}</b></div></div>
   <p class="sub">${diff === null ? 'مفيش شهر قبله للمقارنة.' : diff > 0 ? 'صرفت أكتر من الشهر اللي فات بـ ' + diff + '٪ (' + fmt(s.spent - ps.spent) + ').' : diff < 0 ? 'صرفت أقل من الشهر اللي فات بـ ' + (-diff) + '٪ (' + fmt(ps.spent - s.spent) + ').' : 'نفس مصروف الشهر اللي فات.'}</p></div>
   ${cats.length ? `<section><h2>راح فين</h2><div class="card">${hbars(cats)}</div></section>` : ''}
-  ${big.length ? `<section><h2>أكبر مصاريف</h2>${big.map((x) => `<div class="row"><div class="ri"><span class="ico">${ic(x.c)}</span><div><b>${rowT(x)}</b><small>يوم ${x.d}</small></div></div><b>${fmt(x.a)}</b></div>`).join('')}</section>` : ''}
+  ${(() => { const bm = {}; s.outs.filter((x) => x.c !== 'save' && subOf(x)).forEach((x) => { bm[x.s] = (bm[x.s] || 0) + x.a; }); const rows = Object.keys(bm).map((k) => ({ b: store.sc.find((b) => b.i === +k), v: bm[k] })).sort((p, q) => q.v - p.v); return rows.length ? `<section><h2>الفروع</h2>${rows.map((r) => `<div class="row"><div class="ri"><span class="ico">${ic(r.b.g || r.b.c)}</span><div><b>${esc(r.b.l)}</b><small>${esc(catLabel(r.b.c))}</small></div></div><b>${fmt(r.v)}</b></div>`).join('')}</section>` : ''; })()}
+  ${big.length ? `<section><h2>أكبر مصاريف</h2>${big.map((x) => `<div class="row"><div class="ri"><span class="ico">${ic(rowIc(x))}</span><div><b>${rowT(x)}</b><small>يوم ${x.d}</small></div></div><b>${fmt(x.a)}</b></div>`).join('')}</section>` : ''}
   ${br.length ? `<section><h2>الميزانية</h2>${br.map((x) => `<div class="row"><div><b>${esc(x.l)}</b><small>${fmt(x.used)} من ${fmt(x.lim)}</small></div><span class="${x.pct > 100 ? 'bad' : 'ok'}">${x.pct > 100 ? 'عدّيت بـ ' + fmt(x.used - x.lim) : 'باقي ' + fmt(x.lim - x.used)}</span></div>`).join('')}</section>` : ''}
   ${store.gl.length ? `<section><h2>أهداف الادخار</h2>${store.gl.map((g, ix) => { const sv = goalSaved(g, ix); return `<div class="row"><div><b>${esc(g.n)}</b><small>${fmt(sv)} من ${fmt(g.t)}</small></div><b>${Math.min(100, Math.round(sv / g.t * 100))}٪</b></div>`; }).join('')}</section>` : ''}
   ${store.db.length ? `<section><h2>الديون</h2>${store.db.map((x) => `<div class="row"><div><b>${esc(x.p)}</b><small>${x.w === 'me' ? 'عليك' : 'ليك'} · الإجمالي ${fmt(x.t)}</small></div><b class="${x.w === 'me' ? 'bad' : 'ok'}">باقي ${fmt(debtRem(x))}</b></div>`).join('')}</section>` : ''}`}
@@ -1000,4 +1027,4 @@ onAuthStateChanged(auth, (u) => {
   const go = () => { document.removeEventListener('pointerup', go, true); if (user && Notification.permission === 'default') pushOn(); };
   document.addEventListener('pointerup', go, true);
 });
-// v27
+// v28
