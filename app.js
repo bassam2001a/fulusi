@@ -371,7 +371,7 @@ function drawSheet() {
   el.innerHTML = `<div class="scrim" id="scrim"></div><div class="sheet" role="dialog" aria-label="تسجيل حركة"><div class="grab"></div>
   <div class="seg">${[['o', 'مصروف'], ['i', 'دخل']].map(([v, l]) => `<button type="button" class="${sh.kind === v ? 'on' : ''}" data-sk="${v}">${l}</button>`).join('')}</div>
   <div class="amtbox"><input id="samt" class="amt" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(sh.amt)}"><span>جنيه</span></div>
-  <div class="chips qamt">${[10, 20, 50, 100, 200, 500].map((v) => `<button type="button" class="chip ${String(sh.amt) === String(v) ? 'on' : ''}" data-qamt="${v}">${v}</button>`).join('')}</div>
+  <div class="chips qamt">${[10, 20, 50, 100, 200].map((v) => `<button type="button" class="chip ${String(sh.amt) === String(v) ? 'on' : ''}" data-qamt="${v}">${v}</button>`).join('')}</div>
   ${sh.kind === 'o' ? `<div class="cgrid">${CATS.map((c) => `<button type="button" class="cbtn ${c.v === sh.cat ? 'on' : ''}" data-sc="${c.v}">${ic(c.v)}<span>${c.l}</span></button>`).join('')}</div>` : ''}
   ${goalChips}
   <input id="snote" type="text" maxlength="30" autocomplete="off" placeholder="ملاحظة (اختياري)" value="${esc(sh.note)}">
