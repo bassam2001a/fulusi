@@ -20,13 +20,15 @@ const CATS = [
   { v: 'bills', l: 'فواتير واشتراكات', b: 'need' }, { v: 'study', l: 'تعليم وكورسات', b: 'need' },
   { v: 'fun', l: 'ترفيه', b: 'want' }, { v: 'other', l: 'أخرى', b: 'want' }, { v: 'save', l: 'ادخار', b: 'save' }
 ];
-const EMPTY = () => ({ inc: 0, gn: '', gt: 0, np: 50, sp: 20, e: [], nx: 1, bg: {}, rc: [], gl: [], qk: [], db: [], gm: [], th: 'auto' });
+const EMPTY = () => ({ inc: 0, gn: '', gt: 0, np: 50, sp: 20, e: [], nx: 1, bg: {}, rc: [], gl: [], qk: [], db: [], gm: [], bk: {}, th: 'auto' });
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => Math.round(n).toLocaleString('en-US') + ' ج';
 const digits = (s) => String(s).replace(/[٠-٩]/g, (c) => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[٫,]/g, '.');
 const num = (s) => { const v = parseFloat(digits(s)); return Number.isFinite(v) && v > 0 ? v : 0; };
+const bOf = (c) => (store && store.bk && store.bk[c]) || (CATS.find((x) => x.v === c) || {}).b;
+const rowT = (x) => x.k === 'i' ? esc(x.n || 'دخل إضافي') : esc(catLabel(x.c)) + (x.n ? ' · ' + esc(x.n) : '');
 const catLabel = (c) => (CATS.find((x) => x.v === c) || { l: 'دخل إضافي' }).l;
 const mkey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
 const now = new Date(); const THIS = mkey(now);
@@ -71,6 +73,7 @@ function clean(p) {
   const idfix = (arr) => { let mx = arr.reduce((m, x) => Math.max(m, x.i), 0); arr.forEach((x) => { if (!x.i) x.i = ++mx; }); };
   s.db = (Array.isArray(p.db) ? p.db : []).filter((x) => x && +x.t > 0 && (x.w === 'me' || x.w === 'them')).map((x) => ({ i: +x.i || 0, w: x.w, p: String(x.p || '').slice(0, 30), t: +x.t, mo: Math.max(0, +x.mo || 0), dd: Math.min(28, Math.max(0, +x.dd || 0)), n: String(x.n || '').slice(0, 40), py: (Array.isArray(x.py) ? x.py : []).filter((y) => y && +y.a > 0).map((y) => ({ m: String(y.m || ''), d: +y.d || 1, a: +y.a })).slice(-300) }));
   s.gm = (Array.isArray(p.gm) ? p.gm : []).filter((x) => x && +x.a > 0 && +x.m >= 2).map((x) => ({ i: +x.i || 0, n: String(x.n || 'جمعية').slice(0, 24), a: +x.a, m: Math.min(60, Math.max(2, Math.round(+x.m))), t: Math.min(60, Math.max(1, Math.round(+x.t) || 1)), s: String(x.s || '') }));
+  s.bk = {}; if (p.bk && typeof p.bk === 'object') for (const c of Object.keys(p.bk)) if (okc(c) && c !== 'save' && (p.bk[c] === 'need' || p.bk[c] === 'want')) s.bk[c] = p.bk[c];
   s.th = p.th === 'dark' || p.th === 'light' ? p.th : 'auto';
   idfix(s.rc); idfix(s.gl); idfix(s.qk); idfix(s.db); idfix(s.gm);
   s.nx = Math.max(+p.nx || 1, s.e.reduce((m, x) => Math.max(m, x.i), 0) + 1);
@@ -282,11 +285,18 @@ function stats(m) {
   const total = store.inc + extra;
   const sv = outs.filter((x) => x.c === 'save').reduce((s, x) => s + x.a, 0);
   const spent = outs.filter((x) => x.c !== 'save').reduce((s, x) => s + x.a, 0);
-  const bucket = (b) => outs.filter((x) => (CATS.find((c) => c.v === x.c) || {}).b === b).reduce((s, x) => s + x.a, 0);
+  const bucket = (b) => outs.filter((x) => bOf(x.c) === b).reduce((s, x) => s + x.a, 0);
   const byCat = (c) => outs.filter((x) => x.c === c).reduce((t, x) => t + x.a, 0);
   return { mine, outs, total, sv, spent, left: total - spent - sv, bucket, byCat };
 }
 
+function reservedNow() {
+  const s = stats(THIS), t = now.getDate(); let tot = 0;
+  store.rc.forEach((x) => { if (!(x.sm && x.sm > THIS) && x.d > t && !s.mine.some((e) => e.r === x.i)) tot += x.a; });
+  store.gm.map((g) => ({ g, ...gmInfo(g) })).forEach((x) => { if (!x.over && !x.paid) tot += +x.g.a || 0; });
+  store.db.forEach((x) => { if (x.w === 'me' && x.mo > 0 && debtRem(x) > 0 && !x.py.some((p) => p.m === THIS)) tot += Math.min(x.mo, debtRem(x)); });
+  return tot;
+}
 const nid = (arr) => arr.reduce((m, x) => Math.max(m, x.i), 0) + 1;
 const goalSaved = (g, idx) => store.e.filter((x) => x.k === 'o' && x.c === 'save' && (x.g === g.i || (!x.g && idx === 0))).reduce((t, x) => t + x.a, 0);
 function budgetRows(m) {
@@ -447,6 +457,8 @@ const KW = {
   fun: 'سينما ترفيه لعب العاب خروجه فسحه نتفليكس كافيه بلايستيشن رحله هدايا هديه',
 };
 const IN_KW = 'استلمت قبضت جالي دخل مرتب مرتبي راتب اتحول كسبت زياده بونص حافز عيديه استلام قبض'.split(' ').map(nrm);
+const IN_KW2 = 'عموله ارباح ربح استرداد مرتجع فريلانس مكافاه'.split(' ');
+const INSRC = [[['مرتب', 'مرتبي', 'راتب'], 'مرتب'], [['بونص', 'حافز', 'مكافاه'], 'مكافأة'], [['عيديه'], 'عيدية'], [['اتحول'], 'تحويل'], [['عموله'], 'عمولة'], [['ارباح', 'ربح'], 'أرباح'], [['هديه', 'هدايا'], 'هدية'], [['فريلانس'], 'شغل إضافي'], [['استرداد', 'مرتجع'], 'استرداد']].map(([k, l]) => [k.map(nrm), l]);
 const SAVE_KW = 'ادخرت حوشت حوّشت ادخار حوش'.split(' ').map(nrm);
 const NW = { عشره: 10, عشرين: 20, تلاتين: 30, ثلاثين: 30, اربعين: 40, خمسين: 50, ستين: 60, سبعين: 70, تمانين: 80, ثمانين: 80, تسعين: 90, ميه: 100, ميت: 100, مايه: 100, ميتين: 200, ميتان: 200, تلتميه: 300, ربعميه: 400, خمسميه: 500, الف: 1000, الفين: 2000 };
 function parseQuick(raw) {
@@ -457,12 +469,14 @@ function parseQuick(raw) {
   else for (let i = 0; i < words.length; i++) { const w = words[i].replace(/^ب/, ''); if (NW[words[i]] || NW[w]) { amt = NW[words[i]] || NW[w]; ai = i; break; } }
   if (!(amt > 0)) return { err: 'ما لقيتش مبلغ. اكتب مثلاً: صرفت 50 مواصلات' };
   let kind = 'o', cat = 'other', hit = '';
-  if (words.some((w) => IN_KW.includes(w))) kind = 'i';
+  if (words.some((w) => IN_KW.includes(w) || IN_KW2.includes(w))) kind = 'i';
   else if (words.some((w) => SAVE_KW.includes(w))) cat = 'save';
   else for (const c of Object.keys(KW)) { const ks = KW[c].split(' '); const h = words.find((w) => ks.includes(w.replace(/^(ال|ب|ل)/, '')) || ks.includes(w)); if (h) { cat = c; hit = h; break; } }
-  const skip = new Set(['صرفت', 'دفعت', 'جبت', 'اشتريت', 'على', 'في', 'ب', 'جنيه', 'ج', 'جنيها', 'لل', 'من', 'ال', 'مصروف', 'مبلغ', ...IN_KW, ...SAVE_KW].map(nrm));
-  const note = words.filter((w, i) => i !== ai && !skip.has(w) && !/^\d/.test(w)).join(' ').slice(0, 30);
-  return { kind, cat: kind === 'i' ? 'in' : cat, amt, note: note === nrm(catLabel(cat)) ? '' : note };
+  const skip = new Set(['صرفت', 'دفعت', 'جبت', 'اشتريت', 'على', 'في', 'ب', 'جنيه', 'ج', 'جنيها', 'لل', 'من', 'ال', 'مصروف', 'مبلغ', ...IN_KW, ...IN_KW2, ...SAVE_KW].map(nrm));
+  const src = kind === 'i' ? (INSRC.find(([ks]) => words.some((w) => ks.includes(w))) || [0, ''])[1] : '';
+  let note = words.filter((w, i) => i !== ai && !skip.has(w) && !/^\d/.test(w)).join(' ').slice(0, 30);
+  if (src) note = (src + (note && note !== src ? ' ' + note : '')).slice(0, 30);
+  return { kind, cat: kind === 'i' ? 'in' : cat, amt, note: kind === 'o' && note === nrm(catLabel(cat)) ? '' : note };
 }
 function quickAdd(raw) {
   const p = parseQuick(raw); const msg = $('#qmsg');
@@ -470,7 +484,8 @@ function quickAdd(raw) {
   if (!access().ok) { toast(BLOCKMSG); return; }
   const e = { i: store.nx, m: THIS, d: now.getDate(), k: p.kind, c: p.cat, a: p.amt, n: p.note };
   if (p.kind === 'o' && p.cat === 'save' && store.gl.length) e.g = store.gl[0].i;
-  toast('اتسجل: ' + fmt(p.amt) + ' · ' + (p.kind === 'i' ? 'دخل' : catLabel(p.cat)) + (p.note ? ' · ' + p.note : '') + (p.kind === 'o' ? budgetNote(p.cat) : ''));
+  let over = ''; if (p.kind === 'o' && p.cat !== 'save') { const s0 = stats(THIS); if (s0.total > 0) { const dim0 = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), left0 = dim0 - now.getDate() + 1, td = s0.outs.filter((x) => x.d === now.getDate() && x.c !== 'save').reduce((t, x) => t + x.a, 0), al = ((s0.left - reservedNow() + td) / left0) - td; if (p.amt > al) over = ' · ده أكتر من المسموح النهارده (' + fmt(Math.max(0, al)) + ')'; } }
+  toast('اتسجل: ' + fmt(p.amt) + ' · ' + (p.kind === 'i' ? 'دخل' : catLabel(p.cat)) + (p.note ? ' · ' + p.note : '') + (p.kind === 'o' ? budgetNote(p.cat) : '') + over);
   save({ ...store, e: [...store.e, e], nx: store.nx + 1 });
 }
 const LOADER = (l) => '<div class="boot"><svg class="wl" viewBox="0 0 120 110" width="132" height="121" aria-hidden="true"><defs><clipPath id="wlc"><rect x="14" y="44" width="92" height="56" rx="12"/></clipPath></defs><g class="coin c1"><circle cx="46" cy="0" r="9"/><text x="46" y="4" text-anchor="middle">£</text></g><g class="coin c2"><circle cx="64" cy="0" r="9"/><text x="64" y="4" text-anchor="middle">£</text></g><g class="coin c3"><circle cx="82" cy="0" r="9"/><text x="82" y="4" text-anchor="middle">£</text></g><rect class="wb" x="14" y="44" width="92" height="56" rx="12"/><g clip-path="url(#wlc)"><rect class="wf" x="14" y="44" width="92" height="56"/></g><path class="wfl" d="M14 56 Q14 44 26 44 H94 Q106 44 106 56" fill="none"/><rect class="wt" x="78" y="62" width="34" height="22" rx="8"/><circle class="wd" cx="92" cy="73" r="3.5"/></svg><p class="bl">'+l+'</p></div>';
@@ -485,24 +500,24 @@ function gmInfo(g) {
 function homeView() {
   const s = stats(THIS);
   const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), left = dim - now.getDate() + 1;
-  const todaySp = s.outs.filter((x) => x.d === now.getDate() && x.c !== 'save').reduce((t, x) => t + x.a, 0), allow = Math.max(0, (s.left + todaySp) / left - todaySp);
+  const todaySp = s.outs.filter((x) => x.d === now.getDate() && x.c !== 'save').reduce((t, x) => t + x.a, 0), res = reservedNow(), free = s.left - res, allow = Math.max(0, (free + todaySp) / left - todaySp);
   const gdue = store.gm.map((g) => ({ g, ...gmInfo(g) })).filter((x) => !x.over && !x.paid);
   const need = s.total * store.np / 100, want = s.total * (100 - store.np - store.sp) / 100, sg = s.total * store.sp / 100;
   const r = (n, name, detail, val, good) => `<div class="row"><div><b>${n}. ${name}</b><small>${detail}</small></div><span class="${good ? 'ok' : 'bad'}">${val}</span></div>`;
   const due = store.db.filter((x) => x.mo > 0 && debtRem(x) > 0 && !x.py.some((p) => p.m === THIS)).filter((x) => !x.dd || now.getDate() >= x.dd - 3);
   const recent = [...s.mine].sort((a, b) => b.d - a.d || b.i - a.i).slice(0, 4);
   shell(`${s.total === 0 ? '<div class="warn"><b>ابدأ من هنا</b><br>اكتب دخلك الشهري في «إعدادات»، وبعدها سجّل مصروفك بزر +.</div>' : ''}
-  ${s.total > 0 ? `<div class="allow"><small>تقدر تصرف النهارده</small><b class="${allow > 0 ? '' : 'bad'}">${fmt(allow)}</b><small>صرفت النهارده ${fmt(todaySp)} · باقي ${left} يوم في الشهر</small></div>` : ''}
+  ${s.total > 0 ? `<div class="allow"><small>تقدر تصرف النهارده</small><b class="${allow > 0 ? '' : 'bad'}">${fmt(allow)}</b><small>صرفت النهارده ${fmt(todaySp)} · باقي ${left} يوم في الشهر</small>${res > 0 ? `<small>محجوز للثابت والأقساط القادمة: ${fmt(res)}</small>` : ''}${free < 0 ? '<small class="bad">المتبقي مش كفاية للثابت والأقساط اللي جاية.</small>' : ''}</div>` : ''}
   <button class="hero" id="heroadd" type="button">${ic('plus')}<span>سجّل مصروف</span></button>
   <form class="qline" id="qf" autocomplete="off"><input id="qin" type="text" placeholder="أو اكتب: صرفت 50 مواصلات" enterkeyhint="send">${SR ? `<button type="button" class="mic" id="qmic" aria-label="سجّل بصوتك">${ic('mic')}</button>` : ''}<button type="submit" class="go">سجّل</button></form><p class="qhint" id="qmsg">مثال: «صرفت 50 مواصلات» أو «قبضت 2000 مرتب»</p>
   ${store.qk.length ? `<div class="chips qk">${store.qk.map((q) => `<button type="button" class="chip" data-qk="${q.i}">${ic(q.c)}<span>${esc(q.l)} · ${fmt(q.a)}</span></button>`).join('')}</div>` : ''}
   <section><p class="eyebrow">${mname(THIS)}</p><h2>وضعك دلوقتي</h2>
-  <div class="facts"><div><span>إجمالي الدخل</span><b>${fmt(s.total)}</b></div><div><span>مصروف</span><b>${fmt(s.spent)}</b></div><div><span>ادخرته</span><b>${fmt(s.sv)}</b></div><div><span>المتبقي</span><b>${fmt(s.left)}</b></div><div><span>تصرف في اليوم (${left} يوم باقي)</span><b>${fmt(Math.max(0, s.left) / left)}</b></div></div>
+  <div class="facts"><div><span>إجمالي الدخل</span><b>${fmt(s.total)}</b></div><div><span>مصروف</span><b>${fmt(s.spent)}</b></div><div><span>ادخرته</span><b>${fmt(s.sv)}</b></div><div><span>المتبقي</span><b>${fmt(s.left)}</b></div><div><span>تصرف في اليوم (${left} يوم باقي)</span><b>${fmt(Math.max(0, free) / left)}</b></div></div>
   ${s.left < 0 ? `<div class="warn"><b>عديت دخلك</b><br>مصروفك وادخارك أكتر من دخل الشهر بـ ${fmt(-s.left)}.</div>` : ''}</section>
   ${(() => { const bad = budgetRows(THIS).filter((x) => x.pct >= 80); return bad.length ? `<div class="warn">${bad.map((x) => `<b>${x.pct >= 100 ? 'عديت' : 'قربت من'} ميزانية ${esc(x.l)}</b>: ${fmt(x.used)} من ${fmt(x.lim)} (${Math.round(x.pct)}٪)`).join('<br>')}</div>` : ''; })()}
   ${gdue.length ? `<div class="warn">${gdue.map((x) => `<b>قسط جمعية ${esc(x.g.n)}</b> ${fmt(x.g.a)} (الشهر ${x.k} من ${x.g.m})${x.mine ? ' · الشهر ده دورك تقبض ' + fmt(x.g.a * x.g.m) : ''}`).join('<br>')}<br><a href="#setup:gm">افتح الجمعيات</a></div>` : ''}
   ${due.length ? `<div class="warn">${due.map((x) => `<b>قسط ${x.w === 'me' ? 'عليك' : 'ليك'}: ${esc(x.p)}</b> ${fmt(x.mo)}${x.dd ? ' يوم ' + x.dd : ''}`).join('<br>')}<br><a href="#debts">افتح الديون</a></div>` : ''}
-  ${recent.length ? `<section><p class="eyebrow">آخر حركاتك</p><h2>الأخيرة</h2>${recent.map((x) => `<div class="row"><div class="ri"><span class="ico">${ic(x.k === 'i' ? 'in' : x.c)}</span><div><b>${esc(catLabel(x.c))}${x.n ? ' · ' + esc(x.n) : ''}</b><small>يوم ${x.d}</small></div></div><b class="${x.k === 'i' ? 'ok' : ''}">${x.k === 'i' ? '+' : '-'}${fmt(x.a)}</b></div>`).join('')}</section>` : ''}
+  ${recent.length ? `<section><p class="eyebrow">آخر حركاتك</p><h2>الأخيرة</h2>${recent.map((x) => `<div class="row"><div class="ri"><span class="ico">${ic(x.k === 'i' ? 'in' : x.c)}</span><div><b>${rowT(x)}</b><small>يوم ${x.d}</small></div></div><b class="${x.k === 'i' ? 'ok' : ''}">${x.k === 'i' ? '+' : '-'}${fmt(x.a)}</b></div>`).join('')}</section>` : ''}
   ${budgetRows(THIS).length ? `<section><p class="eyebrow">ميزانية الشهر</p><h2>كل بند</h2><div class="card">${budgetRows(THIS).map((x) => `<div class="hb"><div class="t"><span>${esc(x.l)}</span><b>${fmt(x.used)} / ${fmt(x.lim)}</b></div><div class="b"><i style="width:${Math.min(100, Math.max(2, x.pct))}%;background:${x.pct >= 100 ? '#d33a45' : x.pct >= 80 ? '#e0a030' : '#73a89a'}"></i></div></div>`).join('')}</div></section>` : ''}
   ${store.gl.length ? `<section><p class="eyebrow">أهدافك</p><h2>الادخار</h2><div class="card">${store.gl.map((g, ix) => { const sv = goalSaved(g, ix), p = Math.min(100, sv / g.t * 100); return `<div class="hb"><div class="t"><span>${esc(g.n)}</span><b>${fmt(sv)} / ${fmt(g.t)} (${Math.round(p)}٪)</b></div><div class="b"><i style="width:${Math.max(2, p)}%"></i></div></div>`; }).join('')}</div></section>` : ''}
   ${s.total > 0 ? `<section><p class="eyebrow">الحدود المقترحة</p><h2>ضروريات ورغبات وادخار</h2>
@@ -626,7 +641,7 @@ function logView() {
   const s = stats(viewMonth);
   const list = [...s.mine].sort((a, b) => b.d - a.d || b.i - a.i);
   shell(`<section><p class="eyebrow">${mname(viewMonth)}</p><h2>كل حركاتك</h2>${monthPicker()}
-  ${list.length === 0 ? '<p class="sub">مفيش حركات في الشهر ده.</p>' : list.map((x) => edId === x.i ? `<div class="card edit"><b>تعديل حركة</b><label for="eda">المبلغ (جنيه)</label><input id="eda" type="text" inputmode="decimal" value="${x.a}"><label for="edn">الملاحظة</label><input id="edn" type="text" maxlength="30" value="${esc(x.n || '')}"><label for="edd">اليوم من الشهر</label><input id="edd" type="text" inputmode="numeric" value="${x.d}">${x.k === 'o' ? `<label for="edc">التصنيف</label><select id="edc">${CATS.map((c) => `<option value="${c.v}" ${c.v === x.c ? 'selected' : ''}>${c.l}</option>`).join('')}</select>` : ''}<p class="msg">${esc(edErr)}</p><div class="srow2"><button class="btn" id="edsv" type="button">حفظ التعديل</button><button class="btn ghost" id="edcx" type="button">إلغاء</button></div></div>` : `<div class="row"><div class="ri"><span class="ico">${ic(x.k === 'i' ? 'in' : x.c)}</span><div><b>${esc(catLabel(x.c))}${x.n ? ' · ' + esc(x.n) : ''}</b><small>يوم ${x.d}</small></div></div><div style="text-align:end"><b class="${x.k === 'i' ? 'ok' : ''}">${x.k === 'i' ? '+' : '-'}${fmt(x.a)}</b><br><button class="btn ghost" data-ed="${x.i}" type="button">تعديل</button> <button class="btn ghost" data-del="${x.i}" type="button">${delId === x.i ? 'تأكيد الحذف' : 'حذف'}</button></div></div>`).join('')}
+  ${list.length === 0 ? '<p class="sub">مفيش حركات في الشهر ده.</p>' : list.map((x) => edId === x.i ? `<div class="card edit"><b>تعديل حركة</b><label for="eda">المبلغ (جنيه)</label><input id="eda" type="text" inputmode="decimal" value="${x.a}"><label for="edn">الملاحظة</label><input id="edn" type="text" maxlength="30" value="${esc(x.n || '')}"><label for="edd">اليوم من الشهر</label><input id="edd" type="text" inputmode="numeric" value="${x.d}">${x.k === 'o' ? `<label for="edc">التصنيف</label><select id="edc">${CATS.map((c) => `<option value="${c.v}" ${c.v === x.c ? 'selected' : ''}>${c.l}</option>`).join('')}</select>` : ''}<p class="msg">${esc(edErr)}</p><div class="srow2"><button class="btn" id="edsv" type="button">حفظ التعديل</button><button class="btn ghost" id="edcx" type="button">إلغاء</button></div></div>` : `<div class="row"><div class="ri"><span class="ico">${ic(x.k === 'i' ? 'in' : x.c)}</span><div><b>${rowT(x)}</b><small>يوم ${x.d}</small></div></div><div style="text-align:end"><b class="${x.k === 'i' ? 'ok' : ''}">${x.k === 'i' ? '+' : '-'}${fmt(x.a)}</b><br><button class="btn ghost" data-ed="${x.i}" type="button">تعديل</button> <button class="btn ghost" data-del="${x.i}" type="button">${delId === x.i ? 'تأكيد الحذف' : 'حذف'}</button></div></div>`).join('')}
   <p class="sub" style="font-size:13px">${list.length} حركة في الشهر ده.</p></section>`);
   bindMonth();
   document.querySelectorAll('[data-ed]').forEach((b) => b.onclick = () => { edId = +b.dataset.ed; edErr = ''; delId = null; render(); });
@@ -663,7 +678,7 @@ function monthReport() {
   <div class="card"><div class="facts"><div><span>إجمالي الدخل</span><b>${fmt(s.total)}</b></div><div><span>المصروف</span><b>${fmt(s.spent)}</b></div><div><span>الادخار</span><b>${fmt(s.sv)}</b></div><div><span>المتبقي</span><b class="${left < 0 ? 'bad' : 'ok'}">${fmt(left)}</b></div><div><span>متوسط المصروف في اليوم</span><b>${fmt(s.spent / Math.max(1, days))}</b></div><div><span>عدد الحركات</span><b>${s.mine.length}</b></div></div>
   <p class="sub">${diff === null ? 'مفيش شهر قبله للمقارنة.' : diff > 0 ? 'صرفت أكتر من الشهر اللي فات بـ ' + diff + '٪ (' + fmt(s.spent - ps.spent) + ').' : diff < 0 ? 'صرفت أقل من الشهر اللي فات بـ ' + (-diff) + '٪ (' + fmt(ps.spent - s.spent) + ').' : 'نفس مصروف الشهر اللي فات.'}</p></div>
   ${cats.length ? `<section><h2>راح فين</h2><div class="card">${hbars(cats)}</div></section>` : ''}
-  ${big.length ? `<section><h2>أكبر مصاريف</h2>${big.map((x) => `<div class="row"><div class="ri"><span class="ico">${ic(x.c)}</span><div><b>${esc(catLabel(x.c))}${x.n ? ' · ' + esc(x.n) : ''}</b><small>يوم ${x.d}</small></div></div><b>${fmt(x.a)}</b></div>`).join('')}</section>` : ''}
+  ${big.length ? `<section><h2>أكبر مصاريف</h2>${big.map((x) => `<div class="row"><div class="ri"><span class="ico">${ic(x.c)}</span><div><b>${rowT(x)}</b><small>يوم ${x.d}</small></div></div><b>${fmt(x.a)}</b></div>`).join('')}</section>` : ''}
   ${br.length ? `<section><h2>الميزانية</h2>${br.map((x) => `<div class="row"><div><b>${esc(x.l)}</b><small>${fmt(x.used)} من ${fmt(x.lim)}</small></div><span class="${x.pct > 100 ? 'bad' : 'ok'}">${x.pct > 100 ? 'عدّيت بـ ' + fmt(x.used - x.lim) : 'باقي ' + fmt(x.lim - x.used)}</span></div>`).join('')}</section>` : ''}
   ${store.gl.length ? `<section><h2>أهداف الادخار</h2>${store.gl.map((g, ix) => { const sv = goalSaved(g, ix); return `<div class="row"><div><b>${esc(g.n)}</b><small>${fmt(sv)} من ${fmt(g.t)}</small></div><b>${Math.min(100, Math.round(sv / g.t * 100))}٪</b></div>`; }).join('')}</section>` : ''}
   ${store.db.length ? `<section><h2>الديون</h2>${store.db.map((x) => `<div class="row"><div><b>${esc(x.p)}</b><small>${x.w === 'me' ? 'عليك' : 'ليك'} · الإجمالي ${fmt(x.t)}</small></div><b class="${x.w === 'me' ? 'bad' : 'ok'}">باقي ${fmt(debtRem(x))}</b></div>`).join('')}</section>` : ''}`}
@@ -712,9 +727,12 @@ function settingsView() {
   <button class="btn" id="saveinc" type="button">حفظ الدخل</button>
   <p class="sub" style="font-size:13px">دخلك بيتغير؟ حط أقل شهر متوقعه، وسجّل أي زيادة كدخل إضافي.</p></section>
   <section class="ps p-inc"><p class="eyebrow">توزيع الدخل</p><h2>النسب</h2>
-  <label for="np">ضروريات (أكل، مواصلات، فواتير، تعليم): <b id="npv">${store.np}٪</b></label><input id="np" type="range" min="30" max="70" value="${store.np}" style="width:100%">
+  <label for="np">ضروريات: <b id="npv">${store.np}٪</b></label><input id="np" type="range" min="30" max="70" value="${store.np}" style="width:100%">
   <label for="sp">ادخار: <b id="spv">${store.sp}٪</b></label><input id="sp" type="range" min="0" max="40" value="${store.sp}" style="width:100%">
   <p class="sub" style="font-size:13px" id="wantv">الرغبات هي الباقي: ${100 - store.np - store.sp}٪. الافتراضي ٥٠ / ٣٠ / ٢٠.</p></section>
+  <section class="ps p-inc"><p class="eyebrow">تصنيف البنود</p><h2>كل بند ضرورة ولا رغبة؟</h2>
+  <p class="sub" style="font-size:13px">ده بيحدد البند يتحسب على حد الضروريات ولا الرغبات. غيّره لو اكلك مثلاً أغلبه مطاعم.</p>
+  ${CATS.filter((c) => c.v !== 'save').map((c) => `<label for="cb_${c.v}">${c.l}</label><select id="cb_${c.v}" data-cb="${c.v}"><option value="need" ${bOf(c.v) === 'need' ? 'selected' : ''}>ضرورة</option><option value="want" ${bOf(c.v) === 'want' ? 'selected' : ''}>رغبة</option></select>`).join('')}</section>
   <section class="ps p-bg"><p class="eyebrow">ميزانية لكل بند</p><h2>حد شهري لكل بند</h2>
   <p class="sub" style="font-size:13px">اكتب الحد الشهري، وهينبهك لما توصل 80٪ ولما تعدي. سيبه فاضي لو مش عايز حد.</p>
   ${CATS.filter((c) => c.v !== 'save').map((c) => `<label for="bg_${c.v}">${c.l}${store.bg[c.v] ? ' (الحالي ' + fmt(store.bg[c.v]) + ')' : ''}</label><input id="bg_${c.v}" data-bg="${c.v}" type="text" inputmode="decimal" placeholder="${store.bg[c.v] || ''}">`).join('')}
@@ -759,6 +777,7 @@ function settingsView() {
   $('#np').oninput = () => { if (+$('#np').value + +$('#sp').value > 100) $('#sp').value = 100 - $('#np').value; upd(); $('#wantv').textContent = 'الرغبات هي الباقي: ' + (100 - $('#np').value - $('#sp').value) + '٪.'; };
   $('#sp').oninput = () => { if (+$('#np').value + +$('#sp').value > 100) $('#np').value = 100 - $('#sp').value; upd(); $('#wantv').textContent = 'الرغبات هي الباقي: ' + (100 - $('#np').value - $('#sp').value) + '٪.'; };
   $('#np').onchange = $('#sp').onchange = () => save({ ...store, np: +$('#np').value, sp: +$('#sp').value });
+  document.querySelectorAll('[data-cb]').forEach((el) => el.onchange = () => { const bk = { ...store.bk }; const c = el.dataset.cb, d = (CATS.find((x) => x.v === c) || {}).b; if (el.value === d) delete bk[c]; else bk[c] = el.value; save({ ...store, bk }); });
   $('#saveinc').onclick = () => { const v = num($('#inc').value); if (v) { setMsg = 'اتحفظ الدخل ✓'; save({ ...store, inc: v }); } else $('#smsg').textContent = 'اكتب رقم صحيح.'; };
   if (part === 'gd') { loadGold(false); if (!goldTimer) goldTimer = setInterval(goldTick, 300000); }
   document.querySelectorAll('[data-chips=gk] .chip').forEach((b) => b.onclick = () => { try { localStorage.setItem('fulusi_gk', b.dataset.v); } catch (e) {} render(); });
