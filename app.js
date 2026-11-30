@@ -359,7 +359,8 @@ try { const t0 = localStorage.getItem('fulusi.th'); if (t0) document.documentEle
 
 /* ---- quick-add sheet ---- */
 let sh = null;
-function openSheet() { if (!access().ok) { toast(BLOCKMSG); return; } sh = { kind: 'o', cat: 'food', goal: 0, yest: false, amt: '', note: '' }; drawSheet(); setTimeout(() => { const a = $('#samt'); if (a) a.focus(); }, 60); }
+function openSheet() { if (!access().ok) { toast(BLOCKMSG); return; } let lc = 'food'; try { const v = localStorage.getItem('fulusi.lc'); if (CATS.some((c) => c.v === v)) lc = v; } catch (e) {}
+  sh = { kind: 'o', cat: lc, goal: 0, yest: false, amt: '', note: '' }; drawSheet(); setTimeout(() => { const a = $('#samt'); if (a) a.focus(); }, 60); }
 function closeSheet() { sh = null; drawSheet(); }
 function keepSheet() { if (!sh) return; const a = $('#samt'), n = $('#snote'); if (a) sh.amt = a.value; if (n) sh.note = n.value; }
 function drawSheet() {
@@ -370,6 +371,7 @@ function drawSheet() {
   el.innerHTML = `<div class="scrim" id="scrim"></div><div class="sheet" role="dialog" aria-label="تسجيل حركة"><div class="grab"></div>
   <div class="seg">${[['o', 'مصروف'], ['i', 'دخل']].map(([v, l]) => `<button type="button" class="${sh.kind === v ? 'on' : ''}" data-sk="${v}">${l}</button>`).join('')}</div>
   <div class="amtbox"><input id="samt" class="amt" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(sh.amt)}"><span>جنيه</span></div>
+  <div class="chips qamt">${[10, 20, 50, 100, 200, 500].map((v) => `<button type="button" class="chip ${String(sh.amt) === String(v) ? 'on' : ''}" data-qamt="${v}">${v}</button>`).join('')}</div>
   ${sh.kind === 'o' ? `<div class="cgrid">${CATS.map((c) => `<button type="button" class="cbtn ${c.v === sh.cat ? 'on' : ''}" data-sc="${c.v}">${ic(c.v)}<span>${c.l}</span></button>`).join('')}</div>` : ''}
   ${goalChips}
   <input id="snote" type="text" maxlength="30" autocomplete="off" placeholder="ملاحظة (اختياري)" value="${esc(sh.note)}">
@@ -380,6 +382,7 @@ function drawSheet() {
   $('#scrim').onclick = closeSheet; $('#sx').onclick = closeSheet;
   document.querySelectorAll('[data-sk]').forEach((b) => b.onclick = () => { keepSheet(); sh.kind = b.dataset.sk; drawSheet(); });
   document.querySelectorAll('[data-sc]').forEach((b) => b.onclick = () => { keepSheet(); sh.cat = b.dataset.sc; drawSheet(); });
+  document.querySelectorAll('[data-qamt]').forEach((b) => b.onclick = () => { keepSheet(); sh.amt = b.dataset.qamt; drawSheet(); });
   document.querySelectorAll('[data-sd]').forEach((b) => b.onclick = () => { keepSheet(); sh.yest = b.dataset.sd === '1'; drawSheet(); });
   document.querySelectorAll('[data-chips=sgoal] .chip').forEach((b) => b.onclick = () => { keepSheet(); sh.goal = +b.dataset.v; drawSheet(); });
   const q = $('#sqk'); if (q) q.onclick = () => { keepSheet(); const a = num(sh.amt), n = sh.note.trim().slice(0, 20); if (!a || !n) { $('#smsg2').textContent = 'اكتب المبلغ واسم في الملاحظة الأول.'; return; } const c = sh.cat; sh = null; drawSheet(); toast('اتحفظ زر سريع: ' + n); save({ ...store, qk: [...store.qk, { i: nid(store.qk), l: n, c, a }] }); };
@@ -388,6 +391,7 @@ function drawSheet() {
     let d = now.getDate(), m = THIS; if (sh.yest) { const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1); m = mkey(y); d = y.getDate(); }
     const e = { i: store.nx, m, d, k: sh.kind, c: sh.kind === 'i' ? 'in' : sh.cat, a, n: sh.note.trim().slice(0, 30) };
     if (sh.kind === 'o' && sh.cat === 'save' && store.gl.length) e.g = store.gl.some((g) => g.i === sh.goal) ? sh.goal : store.gl[0].i;
+    try { if (e.k === 'o') localStorage.setItem('fulusi.lc', e.c); } catch (er) {}
     toast('اتسجل ✓' + (e.k === 'o' ? budgetNote(e.c) : '')); sh = null; drawSheet();
     save({ ...store, e: [...store.e, e], nx: store.nx + 1 });
   };
@@ -989,4 +993,4 @@ onAuthStateChanged(auth, (u) => {
   const go = () => { document.removeEventListener('pointerup', go, true); if (user && Notification.permission === 'default') pushOn(); };
   document.addEventListener('pointerup', go, true);
 });
-// v24
+// v25
