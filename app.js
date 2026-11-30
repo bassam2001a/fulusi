@@ -32,7 +32,7 @@ const rowT = (x) => x.k === 'i' ? esc(x.n || 'دخل إضافي') : esc(catLabel
 const catLabel = (c) => (CATS.find((x) => x.v === c) || { l: 'دخل إضافي' }).l;
 const mkey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
 const now = new Date(); const THIS = mkey(now);
-const mname = (m) => new Date(m + '-01T12:00:00').toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' });
+const mname = (m) => new Date(m + '-01T12:00:00').toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' });
 
 let mainStore = EMPTY(), wl = { n: 'محفظتي', x: [] }, aw = 'main';
 let user = null, store = EMPTY(), tab = location.hash.replace('#', '') || 'home', viewMonth = THIS;
@@ -161,7 +161,7 @@ function goldGrams() { try { return JSON.parse(localStorage.getItem('fulusi_gg')
 function paintGold() { const a = $('#gprices'); if (a) a.innerHTML = goldPricesHtml(); const z = $('#zres'); if (z) z.innerHTML = zakatCalc(); }
 let goldTimer = null;
 function goldTick() { if (tab !== 'setup:gd') { clearInterval(goldTimer); goldTimer = null; return; } loadGold(true); }
-const cairoT = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('ar-EG', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' }); };
+const cairoT = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' }); };
 function zakatCalc() {
   const g = goldGrams(), kind = localStorage.getItem('fulusi_gk') || 'save'; if (!goldP) return '<p class="sub">استنى الأسعار تتحمل.</p>';
   let eq = 0, val = 0; GK.forEach((k) => { const w = num(g[k] || ''); eq += w * k / 21; val += w * goldP.p[k].b; });
@@ -535,7 +535,7 @@ const mbetween = (a, b) => { let n = (b.getFullYear() - a.getFullYear()) * 12 + 
 const dplan = (sd, ed) => { const a = dparse(sd), b = dparse(ed); if (!a || !b || b < a) return null; const n = Math.max(1, mbetween(a, b) + 1), el = Math.min(n, Math.max(0, mbetween(a, now) + 1)); return { a, n, el, left: n - el }; };
 const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const autoEnd = (sd, t, mo) => { const a = dparse(sd); if (!a || !(t > 0) || !(mo > 0)) return null; const n = Math.max(1, Math.ceil(t / mo - 1e-9)), tm = new Date(a.getFullYear(), a.getMonth() + n - 1, 1, 12), dim = new Date(tm.getFullYear(), tm.getMonth() + 1, 0).getDate(); tm.setDate(Math.min(a.getDate(), dim)); const last = Math.round((t - mo * (n - 1)) * 100) / 100; return { ed: ymd(tm), n, last, small: last > 0 && last < mo - 0.005 }; };
-const dlab = (v) => new Date(v + 'T12:00:00').toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
+const dlab = (v) => new Date(v + 'T12:00:00').toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
 function gmInfo(g) {
   const [sy, sm] = (g.s || THIS).split('-').map(Number), k = Math.min(g.m, Math.max(1, (now.getFullYear() * 12 + now.getMonth() + 1) - (sy * 12 + sm) + 1));
   const over = ((now.getFullYear() * 12 + now.getMonth() + 1) - (sy * 12 + sm)) >= g.m;
@@ -602,7 +602,7 @@ function debtsView() {
   const sum = (a) => a.reduce((t, x) => t + debtRem(x), 0);
   const card = (x) => { const pd = debtPaid(x), rem = debtRem(x), p = Math.min(100, pd / x.t * 100), done = rem === 0;
     return `<div class="card debt"><div class="t2"><b>${esc(x.p)}</b><span class="${x.w === 'me' ? 'bad' : 'ok'}">${done ? 'تم السداد ✓' : 'باقي ' + fmt(rem)}</span></div>
-    <small class="sub">${x.w === 'me' ? 'عليك' : 'ليك'} · الإجمالي ${fmt(x.t)}${x.mo ? ' · قسط ' + fmt(x.mo) + (x.dd ? ' يوم ' + x.dd : '') : ''}${x.n ? ' · ' + esc(x.n) : ''}</small>${x.py.length ? `<small class="sub" style="display:block">آخر ${x.w === 'me' ? 'دفعة' : 'استلام'}: ${(() => { const l = [...x.py].sort((p, q) => (p.m + String(p.d).padStart(2, '0')).localeCompare(q.m + String(q.d).padStart(2, '0'))).pop(); return l.d + '/' + l.m.slice(5) + '/' + l.m.slice(0, 4); })()} · ${x.py.length} ${x.py.length > 2 ? 'دفعات' : 'دفعة'}</small>` : ''}${(() => { const pl = dplan(x.sd, x.ed); return pl ? `<small class="sub" style="display:block">من ${dlab(x.sd)} لحد ${dlab(x.ed)} · ${pl.n} شهر${pl.el > 0 ? ` · عدّى ${pl.el} وفاضل ${pl.left}` : ` · لسه ما بدأش`}${x.mo > 0 && x.mo < x.t && pl.n === Math.ceil(x.t / x.mo - 1e-9) && x.t - x.mo * (pl.n - 1) < x.mo - 0.005 ? ` · آخر قسط ${fmt(x.t - x.mo * (pl.n - 1))}` : ''}${pl.el > 0 && !done ? ` · باقي ${fmt(rem)} من النهارده` : ''}</small>` : ''; })()}
+    <small class="sub">${x.w === 'me' ? 'عليك' : 'ليك'} · الإجمالي ${fmt(x.t)}${x.mo ? ' · قسط ' + fmt(x.mo) + (x.dd ? ' يوم ' + x.dd : '') : ''}${x.n ? ' · ' + esc(x.n) : ''}</small>${x.py.length ? `<small class="sub" style="display:block">آخر ${x.w === 'me' ? 'دفعة' : 'استلام'}: ${(() => { const l = [...x.py].sort((p, q) => (p.m + String(p.d).padStart(2, '0')).localeCompare(q.m + String(q.d).padStart(2, '0'))).pop(); return l.d + '/' + l.m.slice(5) + '/' + l.m.slice(0, 4); })()} · ${x.py.length} ${x.py.length > 2 ? 'دفعات' : 'دفعة'}</small>` : ''}${(() => { const pl = dplan(x.sd, x.ed); return pl ? `<small class="sub plh" style="display:block">${pl.el > 0 ? (done ? `خلّصت · ${pl.n} شهر` : `<b>باقي ${pl.left} شهر</b> · ${fmt(rem)}`) : `${pl.n} شهر · لسه ما بدأش`}</small><small class="sub" style="display:block">من ${dlab(x.sd)} لحد ${dlab(x.ed)}${x.mo > 0 && x.mo < x.t && pl.n === Math.ceil(x.t / x.mo - 1e-9) && x.t - x.mo * (pl.n - 1) < x.mo - 0.005 ? ` · آخر قسط ${fmt(x.t - x.mo * (pl.n - 1))}` : ''}</small>` : ''; })()}
     <div class="hb"><div class="b"><i style="width:${Math.max(2, p)}%;background:${x.w === 'me' ? '#d33a45' : '#73a89a'}"></i></div><div class="t"><span>${x.w === 'me' ? 'اتدفع' : 'اتسدد'} ${fmt(pd)}</span><span>${Math.round(p)}٪</span></div></div>
     ${histHtml(x)}
     ${payOpen === x.i ? `<label for="pa">${x.w === 'me' ? 'المبلغ اللي دفعته' : 'المبلغ اللي استلمته'}</label><input id="pa" type="text" inputmode="decimal" value="${x.mo ? Math.min(x.mo, rem) : rem}"><label for="pdt">${x.w === 'me' ? 'تاريخ الدفع' : 'تاريخ الاستلام'}</label><input id="pdt" type="date" value="${TODAY}" max="${TODAY}"><div class="chips" style="margin-top:8px"><button type="button" class="chip on" id="plog">${x.w === 'me' ? 'يتسجل كمصروف' : 'يتسجل كدخل'}</button></div><button class="btn" id="pgo" type="button">تأكيد</button> <button class="btn ghost" id="pno" type="button">إلغاء</button>` : `<div class="srow2">${done ? '' : `<button class="btn sec" data-pay="${x.i}" type="button">${x.w === 'me' ? 'سجّل دفعة' : 'سجّل استلام'}</button>`}<button class="btn ghost" data-hist="${x.i}" type="button">${histOpen === x.i ? 'اقفل السجل' : 'سجل السداد (' + x.py.length + ')'}</button><button class="btn ghost" data-ddel="${x.i}" type="button">${delDebt === x.i ? 'تأكيد الحذف' : 'حذف'}</button></div>`}</div>`; };
@@ -1000,4 +1000,4 @@ onAuthStateChanged(auth, (u) => {
   const go = () => { document.removeEventListener('pointerup', go, true); if (user && Notification.permission === 'default') pushOn(); };
   document.addEventListener('pointerup', go, true);
 });
-// v26
+// v27
