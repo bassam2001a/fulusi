@@ -11,19 +11,22 @@ function cairo() {
   return { m: p.year + '-' + p.month, d: +p.day, h: +p.hour, ymd: p.year + '-' + p.month + '-' + p.day };
 }
 const tms = (t) => (t && t.toMillis ? t.toMillis() : +t || 0);
+const prevM = (m) => { const [y, mo] = m.split('-').map(Number); const d = new Date(Date.UTC(y, mo - 2, 1)); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0'); };
 const URL_BASE = 'https://bassam2001a.github.io/fulusi/';
-function events(u, cfg, sub, pd, t) {
+function events(u, cfg, sub, pd, t, w) {
+  w = w || { id: 'main', name: '', multi: false, sub: true };
+  const sx = w.id === 'main' ? '' : '~' + w.id, ttl = (x) => w.multi && w.name ? x + ' · ' + w.name : x;
   const gn = (cfg && cfg.n) || {}, on = Object.assign({ r: 1, b: 1, c: 1, t: 1 }, gn), hr = Math.min(23, Math.max(0, +gn.hr || 21)), out = [];
   const e = Array.isArray(u.e) ? u.e : [];
-  if (on.r && t.h >= hr && !e.some((x) => x.m === t.m && x.d === t.d)) out.push({ id: 'r-' + t.ymd, title: 'فلوسي', body: 'سجّلت مصاريفك النهارده؟ خد دقيقة وسجّلها.', url: URL_BASE + '#home' });
+  if (on.r && t.h >= hr && !e.some((x) => x.m === t.m && x.d === t.d)) out.push({ id: 'r-' + t.ymd + sx, w: w.id, title: ttl('فلوسي'), body: w.multi && w.name ? 'سجّلت مصاريف «' + w.name + '» النهارده؟ خد دقيقة وسجّلها.' : 'سجّلت مصاريفك النهارده؟ خد دقيقة وسجّلها.', url: URL_BASE + '#home' });
   if (on.b && u.bg) for (const c of Object.keys(u.bg)) {
     const lim = +u.bg[c]; if (!(lim > 0) || !CAT[c]) continue;
     const sp = e.filter((x) => x.m === t.m && x.k === 'o' && x.c === c).reduce((s, x) => s + (+x.a || 0), 0), pct = sp / lim * 100;
-    if (pct >= 100) out.push({ id: 'b-' + t.m + '-' + c + '-100', also: 'b-' + t.m + '-' + c + '-80', title: 'عدّيت الميزانية', body: CAT[c] + ': صرفت ' + fmt(sp) + ' من ' + fmt(lim) + ' (' + Math.round(pct) + '٪)', url: URL_BASE + '#home' });
-    else if (pct >= 80) out.push({ id: 'b-' + t.m + '-' + c + '-80', title: 'قربت تخلّص الميزانية', body: CAT[c] + ': صرفت ' + fmt(sp) + ' من ' + fmt(lim) + ' (' + Math.round(pct) + '٪)', url: URL_BASE + '#home' });
+    if (pct >= 100) out.push({ id: 'b-' + t.m + '-' + c + '-100' + sx, w: w.id, also: 'b-' + t.m + '-' + c + '-80' + sx, title: ttl('عدّيت الميزانية'), body: CAT[c] + ': صرفت ' + fmt(sp) + ' من ' + fmt(lim) + ' (' + Math.round(pct) + '٪)', url: URL_BASE + '#home' });
+    else if (pct >= 80) out.push({ id: 'b-' + t.m + '-' + c + '-80' + sx, w: w.id, title: ttl('قربت تخلّص الميزانية'), body: CAT[c] + ': صرفت ' + fmt(sp) + ' من ' + fmt(lim) + ' (' + Math.round(pct) + '٪)', url: URL_BASE + '#home' });
   }
-  if (on.c && t.h >= 9 && Array.isArray(u.rc)) for (const r of u.rc) if (+r.d === t.d && !(r.sm && r.sm > t.m)) out.push({ id: 'c-' + t.m + '-' + r.i, title: 'مصروف ثابت النهارده', body: (r.n || CAT[r.c] || 'مصروف') + ': ' + fmt(+r.a) + ' (يوم ' + r.d + ' من الشهر)', url: URL_BASE + '#settings' });
-  if (on.t && cfg && cfg.sub === true && sub) {
+  if (on.c && t.h >= 9 && Array.isArray(u.rc)) for (const r of u.rc) if (+r.d === t.d && !(r.sm && r.sm > t.m)) out.push({ id: 'c-' + t.m + '-' + r.i + sx, w: w.id, title: ttl('مصروف ثابت النهارده'), body: (r.n || CAT[r.c] || 'مصروف') + ': ' + fmt(+r.a) + ' (يوم ' + r.d + ' من الشهر)', url: URL_BASE + '#settings' });
+  if (w.sub && on.t && cfg && cfg.sub === true && sub) {
     const now = Date.now();
     if (sub.plan === 'trial') {
       const end = tms(sub.start) + ((+cfg.trial || 14) + (+sub.ext || 0)) * DAY, left = Math.ceil((end - now) / DAY), k = tms(sub.start);
@@ -42,7 +45,7 @@ async function send(ref, pd, ev) {
   let ok = 0;
   for (const token of tokens) {
     try {
-      await msg.send({ token, data: { title: ev.title, body: ev.body, url: ev.url, tag: ev.id.split('-')[0] }, webpush: { headers: { Urgency: 'high', TTL: '86400' } } }, DRY);
+      await msg.send({ token, data: { title: ev.title, body: ev.body, url: ev.url, tag: ev.id.split('-')[0] + (ev.w && ev.w !== 'main' ? '~' + ev.w : '') }, webpush: { headers: { Urgency: 'high', TTL: '86400' } } }, DRY);
       ok++;
     } catch (err) {
       const c = err.code || '';
@@ -70,7 +73,13 @@ for (const d of all.docs) {
   if (TEST) { const ok = await send(d.ref, pd, { id: 'test', title: 'فلوسي', body: 'تجربة التنبيهات شغالة ✓', url: URL_BASE }); console.log('test sent to', ok, 'device(s)'); continue; }
   const [us, ss] = await Promise.all([db.doc('users/' + uid).get(), db.doc('subs/' + uid).get()]);
   if (!us.exists) continue;
-  const sent = pd.sent || {}, evs = events(us.data(), cfg, ss.exists ? ss.data() : null, pd, t), upd = {};
+  const ud = us.data(), sent = pd.sent || {}, upd = {};
+  const wm = {}; if (Array.isArray(ud.ws)) ud.ws.forEach((w, k) => { if (w && w.id && w.d) wm[w.id] = { n: w.n, d: w.d, o: +w.o || k + 1 }; });
+  if (ud.wx && typeof ud.wx === 'object') for (const id of Object.keys(ud.wx)) if (ud.wx[id] && ud.wx[id].d) wm[id] = ud.wx[id];
+  const ids = Object.keys(wm).sort((a, b) => (+wm[a].o || 0) - (+wm[b].o || 0)), multi = ids.length > 0, sd = ss.exists ? ss.data() : null;
+  const evs = events(ud, cfg, sd, pd, t, { id: 'main', name: String(ud.wn || 'محفظتي'), multi, sub: true });
+  const recent = (d) => (Array.isArray(d.e) ? d.e : []).some((x) => typeof x.m === 'string' && x.m >= prevM(t.m));
+  for (const id of ids) { const d = wm[id].d; if (!recent(d)) continue; evs.push(...events(d, cfg, null, pd, t, { id, name: String(wm[id].n || 'محفظة'), multi: true, sub: false })); }
   for (const ev of evs) {
     if (sent[ev.id]) continue;
     const ok = await send(d.ref, pd, ev);
