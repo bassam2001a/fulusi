@@ -170,3 +170,10 @@ input[type=range]{accent-color:var(--teal)}
 @media(prefers-reduced-motion:reduce){.wl .coin,.wl .wf{animation:none}.wl .wf{transform:scaleY(.6)}.wl .coin{opacity:1;transform:translateY(30px)}}
 .qpv{font-size:14px;margin:6px 0;padding:8px 10px;border-radius:10px;background:var(--sand)}
 #qprev .chips{margin:6px 0}
+.allow b{font-size:32px}
+.allow b.low{color:#b7791f}
+:root[data-theme=dark] .allow b.low{color:#e3a94b}
+.allow .lowt{color:#8a6200;font-weight:700;margin:2px 0}
+.qline{margin-top:16px}
+.qline input{min-height:48px;font-size:16px}
+.qline .go,.qline .mic{min-height:48px}
