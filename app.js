@@ -561,8 +561,7 @@ function homeView() {
   ${(() => { const bad = budgetRows(THIS).filter((x) => x.pct >= 80); return bad.length ? `<div class="warn">${bad.map((x) => `<b>${x.pct >= 100 ? 'عديت' : 'قربت من'} ميزانية ${esc(x.l)}</b>: ${fmt(x.used)} من ${fmt(x.lim)} (${Math.round(x.pct)}٪)`).join('<br>')}</div>` : ''; })()}
   ${gdue.length ? `<div class="warn">${gdue.map((x) => `<b>قسط جمعية ${esc(x.g.n)}</b> ${fmt(x.g.a)} (الشهر ${x.k} من ${x.g.m})${x.mine ? ' · الشهر ده دورك تقبض ' + fmt(x.g.a * x.g.m) : ''}`).join('<br>')}<br><a href="#setup:gm">افتح الجمعيات</a></div>` : ''}
   ${due.length ? `<div class="warn">${due.map((x) => `<b>قسط ${x.w === 'me' ? 'عليك' : 'ليك'}: ${esc(x.p)}</b> ${fmt(x.mo)}${x.dd ? ' يوم ' + x.dd : ''}`).join('<br>')}<br><a href="#debts">افتح الديون</a></div>` : ''}
-  ${recent.length ? `<section><p class="eyebrow">آخر حركاتك</p><h2>الأخيرة</h2>${recent.map((x) => `<div class="row"><div class="ri"><span class="ico">${ic(x.k === 'i' ? 'in' : x.c)}</span><div><b>${rowT(x)}</b><small>يوم ${x.d}</small></div></div><b class="${x.k === 'i' ? 'ok' : ''}">${x.k === 'i' ? '+' : '-'}${fmt(x.a)}</b></div>`).join('')}</section>` : ''}
-  ${budgetRows(THIS).length ? `<section><p class="eyebrow">ميزانية الشهر</p><h2>كل بند</h2><div class="card">${budgetRows(THIS).map((x) => `<div class="hb"><div class="t"><span>${esc(x.l)}</span><b>${fmt(x.used)} / ${fmt(x.lim)}</b></div><div class="b"><i style="width:${Math.min(100, Math.max(2, x.pct))}%;background:${x.pct >= 100 ? '#d33a45' : x.pct >= 80 ? '#e0a030' : '#73a89a'}"></i></div></div>`).join('')}</div></section>` : ''}
+  ${recent.length ? `<section><p class="eyebrow">آخر حركاتك</p><h2>الأخيرة</h2>${recent.map((x) => `${dayHead(x, list)}<div class="row lrow ${rowOpen === x.i || delId === x.i ? 'open' : ''}" data-open="${x.i}"><div class="ri"><span class="ico">${ic(x.k === 'i' ? 'in' : x.c)}</span><div><b>${rowT(x)}</b></div></div><div style="text-align:end"><b class="${x.k === 'i' ? 'ok' : ''}">${x.k === 'i' ? '+' : '-'}${fmt(x.a)}</b>${rowOpen === x.i || delId === x.i ? `<div class="lact"><button class="btn ghost" data-ed="${x.i}" type="button">تعديل</button> <button class="btn ghost" data-del="${x.i}" type="button">${delId === x.i ? 'تأكيد الحذف' : 'حذف'}</button></div>` : ''}</div></div>`).join('')}</div></section>` : ''}
   ${store.gl.length ? `<section><p class="eyebrow">أهدافك</p><h2>الادخار</h2><div class="card">${store.gl.map((g, ix) => { const sv = goalSaved(g, ix), p = Math.min(100, sv / g.t * 100); return `<div class="hb"><div class="t"><span>${esc(g.n)}</span><b>${fmt(sv)} / ${fmt(g.t)} (${Math.round(p)}٪)</b></div><div class="b"><i style="width:${Math.max(2, p)}%"></i></div></div>`; }).join('')}</div></section>` : ''}
   ${s.total > 0 ? `<section><p class="eyebrow">الحدود المقترحة</p><h2>ضروريات ورغبات وادخار</h2>
   ${r(1, `ضروريات (${store.np}٪)`, `الحد ${fmt(need)}، صرفت ${fmt(s.bucket('need'))}`, fmt(need - s.bucket('need')), s.bucket('need') <= need)}
@@ -738,7 +737,14 @@ function walletsView() {
   if ($('#wdel2')) $('#wdel2').onclick = () => { const id = aw; wl.x = wl.x.filter((w) => w.id !== id); switchW('main'); wmsg = 'اتحذفت المحفظة ✓'; commit(['x:' + id]); };
 }
 
-let delId = null, edId = null, edErr = '';
+let delId = null, edId = null, edErr = '', rowOpen = null;
+function dayHead(x, list) {
+  const i = list.indexOf(x); if (i > 0 && list[i - 1].d === x.d) return '';
+  const tot = list.filter((y) => y.d === x.d && y.k === 'o' && y.c !== 'save').reduce((t, y) => t + y.a, 0);
+  const isThis = viewMonth === THIS; const td = now.getDate();
+  const nm = isThis && x.d === td ? 'النهارده' : isThis && x.d === td - 1 ? 'امبارح' : 'يوم ' + x.d;
+  return '<div class="dayh"><b>' + nm + '</b><span>' + (tot > 0 ? 'صرف ' + fmt(tot) : '') + '</span></div>';
+}
 function logView() {
   const s = stats(viewMonth);
   const list = [...s.mine].sort((a, b) => b.d - a.d || b.i - a.i);
@@ -746,7 +752,8 @@ function logView() {
   ${list.length === 0 ? '<p class="sub">مفيش حركات في الشهر ده.</p>' : list.map((x) => edId === x.i ? `<div class="card edit"><b>تعديل حركة</b><label for="eda">المبلغ (جنيه)</label><input id="eda" type="text" inputmode="decimal" value="${x.a}"><label for="edn">الملاحظة</label><input id="edn" type="text" maxlength="30" value="${esc(x.n || '')}"><label for="edd">اليوم من الشهر</label><input id="edd" type="text" inputmode="numeric" value="${x.d}">${x.k === 'o' ? `<label for="edc">التصنيف</label><select id="edc">${CATS.map((c) => `<option value="${c.v}" ${c.v === x.c ? 'selected' : ''}>${c.l}</option>`).join('')}</select>` : ''}<p class="msg">${esc(edErr)}</p><div class="srow2"><button class="btn" id="edsv" type="button">حفظ التعديل</button><button class="btn ghost" id="edcx" type="button">إلغاء</button></div></div>` : `<div class="row"><div class="ri"><span class="ico">${ic(x.k === 'i' ? 'in' : x.c)}</span><div><b>${rowT(x)}</b><small>يوم ${x.d}</small></div></div><div style="text-align:end"><b class="${x.k === 'i' ? 'ok' : ''}">${x.k === 'i' ? '+' : '-'}${fmt(x.a)}</b><br><button class="btn ghost" data-ed="${x.i}" type="button">تعديل</button> <button class="btn ghost" data-del="${x.i}" type="button">${delId === x.i ? 'تأكيد الحذف' : 'حذف'}</button></div></div>`).join('')}
   <p class="sub" style="font-size:13px">${list.length} حركة في الشهر ده.</p></section>`);
   bindMonth();
-  document.querySelectorAll('[data-ed]').forEach((b) => b.onclick = () => { edId = +b.dataset.ed; edErr = ''; delId = null; render(); });
+  document.querySelectorAll('[data-open]').forEach((r) => r.onclick = (ev) => { if (ev.target.closest('button')) return; const id = +r.dataset.open; rowOpen = rowOpen === id ? null : id; delId = null; render(); });
+  document.querySelectorAll('[data-ed]').forEach((b) => b.onclick = () => { edId = +b.dataset.ed; edErr = ''; delId = null; rowOpen = null; render(); });
   if ($('#edcx')) $('#edcx').onclick = () => { edId = null; render(); };
   if ($('#edsv')) $('#edsv').onclick = () => {
     const a = num($('#eda').value), d = parseInt(digits($('#edd').value), 10); if (!a) { edErr = 'اكتب مبلغ صحيح.'; return render(); } if (!(d >= 1 && d <= 31)) { edErr = 'اليوم من 1 لـ 31.'; return render(); }
@@ -993,4 +1000,4 @@ onAuthStateChanged(auth, (u) => {
   const go = () => { document.removeEventListener('pointerup', go, true); if (user && Notification.permission === 'default') pushOn(); };
   document.addEventListener('pointerup', go, true);
 });
-// v25
+// v26
