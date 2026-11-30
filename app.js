@@ -190,6 +190,39 @@ function goldHtml() {
   <p class="sub" style="font-size:12px">الأوزان بتتحفظ على جهازك بس، ومبتتضافش لحساباتك.</p></section>`;
 }
 
+
+// MIC-START
+let recog = null, recEnd = 0;
+function micSay(t) { const el = $('#qmsg'); if (el) el.textContent = t; }
+function micRec(on) { const b = $('#qmic'); if (b) b.classList.toggle('rec', on); }
+const MICHINT = ' تقدر تضغط على خانة الكتابة وتستخدم ميكروفون كيبورد موبايلك.';
+function micToggle() {
+  if (recog) { try { recog.stop(); } catch (e) {} return; }
+  const wait = Math.max(0, 450 - (Date.now() - recEnd));
+  micRec(true); micSay('ثواني...');
+  setTimeout(() => micGo(['ar-EG', 'ar-SA'], 0), wait);
+}
+function micGo(langs, tries) {
+  let got = '', err = '', r;
+  try { r = new SR(); } catch (e) { micRec(false); micSay('الميكروفون مش متاح على الجهاز ده.' + MICHINT); return; }
+  recog = r; r.lang = langs[0]; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+  micRec(true); micSay('بسمعك... اتكلم دلوقتي (اضغط تاني للإيقاف)');
+  r.onresult = (ev) => { let t = ''; for (let k = 0; k < ev.results.length; k++) t += ev.results[k][0].transcript + ' '; got = t.trim(); const q = $('#qin'); if (q && got) q.value = got; micSay(got ? 'سمعت: «' + got + '». اضغط سجّل.' : 'بسمعك...'); };
+  r.onerror = (ev) => { err = (ev && ev.error) || 'x'; };
+  r.onend = () => {
+    recog = null; recEnd = Date.now(); micRec(false);
+    if (got) return;
+    if (err === 'not-allowed' || err === 'service-not-allowed') return micSay('المتصفح مش مدّي الميكروفون إذن. فعّله من إعدادات الموقع.' + MICHINT);
+    if ((err === 'language-not-supported' || err === '') && langs.length > 1) { micRec(true); return setTimeout(() => micGo(langs.slice(1), tries), 450); }
+    if ((err === 'aborted' || err === 'audio-capture' || err === 'x') && tries < 1) { micRec(true); return setTimeout(() => micGo(langs, tries + 1), 600); }
+    if (err === 'no-speech') return micSay('ما سمعتش صوت، قرّب من الميكروفون واضغط تاني.');
+    if (err === 'network') return micSay('خدمة الصوت محتاجة نت.' + MICHINT);
+    micSay('سمعت صوت بس ما قدرتش أحوّله لكلام (كود: ' + (err || 'مفيش') + ').' + MICHINT);
+  };
+  try { r.start(); } catch (e) { recog = null; micRec(false); micSay('الميكروفون مش متاح دلوقتي، جرّب تاني بعد ثانية.' + MICHINT); }
+}
+// MIC-END
+
 function pushSection() {
   const on = !!myTok() && typeof Notification !== 'undefined' && Notification.permission === 'granted';
   return `<section><p class="eyebrow">تنبيهات على جهازك</p><h2>الإشعارات</h2>
@@ -437,6 +470,8 @@ function quickAdd(raw) {
   toast('اتسجل: ' + fmt(p.amt) + ' · ' + (p.kind === 'i' ? 'دخل' : catLabel(p.cat)) + (p.note ? ' · ' + p.note : '') + (p.kind === 'o' ? budgetNote(p.cat) : ''));
   save({ ...store, e: [...store.e, e], nx: store.nx + 1 });
 }
+const LOADER = (l) => '<div class="boot"><svg class="wl" viewBox="0 0 120 110" width="132" height="121" aria-hidden="true"><defs><clipPath id="wlc"><rect x="14" y="44" width="92" height="56" rx="12"/></clipPath></defs><g class="coin c1"><circle cx="46" cy="0" r="9"/><text x="46" y="4" text-anchor="middle">£</text></g><g class="coin c2"><circle cx="64" cy="0" r="9"/><text x="64" y="4" text-anchor="middle">£</text></g><g class="coin c3"><circle cx="82" cy="0" r="9"/><text x="82" y="4" text-anchor="middle">£</text></g><rect class="wb" x="14" y="44" width="92" height="56" rx="12"/><g clip-path="url(#wlc)"><rect class="wf" x="14" y="44" width="92" height="56"/></g><path class="wfl" d="M14 56 Q14 44 26 44 H94 Q106 44 106 56" fill="none"/><rect class="wt" x="78" y="62" width="34" height="22" rx="8"/><circle class="wd" cx="92" cy="73" r="3.5"/></svg><p class="bl">'+l+'</p></div>';
+const LOADLINES = ["فلوسك في أمان، لحظة ونرتّبها لك 💚","كل جنيه بيتحسب.. ثواني ونبدأ","بنجهّز محفظتك، ثواني وتبقى جاهزة","خطوة صغيرة النهارده، راحة بالك بكرة"];
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 function gmInfo(g) {
   const [sy, sm] = (g.s || THIS).split('-').map(Number), k = Math.min(g.m, Math.max(1, (now.getFullYear() * 12 + now.getMonth() + 1) - (sy * 12 + sm) + 1));
@@ -474,28 +509,7 @@ function homeView() {
   <p class="sub" style="font-size:13px">الرقم على الشمال هو المتبقي من الحد. غيّر النسب من «إعدادات».</p></section>` : ''}`);
   $('#heroadd').onclick = openSheet;
   $('#qf').onsubmit = (ev) => { ev.preventDefault(); quickAdd($('#qin').value); };
-  const mb = $('#qmic'); if (mb) mb.onclick = () => {
-    const say = (t) => { const el = $('#qmsg'); if (el) el.textContent = t; };
-    const HINT = ' تقدر تضغط على خانة الكتابة وتستخدم ميكروفون كيبورد موبايلك.';
-    const go = (langs) => {
-      let got = '', err = '', r;
-      try { r = new SR(); } catch (e) { say('الميكروفون مش متاح على الجهاز ده.' + HINT); return; }
-      r.lang = langs[0]; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
-      mb.classList.add('rec'); say('بسمعك... اتكلم دلوقتي');
-      r.onresult = (ev) => { let t = ''; for (let k = 0; k < ev.results.length; k++) t += ev.results[k][0].transcript + ' '; got = t.trim(); const q = $('#qin'); if (q && got) q.value = got; say(got ? 'سمعت: «' + got + '». اضغط سجّل.' : 'بسمعك...'); };
-      r.onerror = (ev) => { err = ev.error || 'x'; };
-      r.onend = () => {
-        mb.classList.remove('rec');
-        if (got) return;
-        if (langs.length > 1 && err !== 'not-allowed' && err !== 'service-not-allowed') return go(langs.slice(1));
-        if (err === 'not-allowed' || err === 'service-not-allowed') say('المتصفح مش مدّي الميكروفون إذن. فعّله من إعدادات الموقع.' + HINT);
-        else if (err === 'network') say('خدمة الصوت محتاجة نت.' + HINT);
-        else say('سمعت صوت بس ما قدرتش أحوّله لكلام (كود: ' + (err || 'مفيش') + ').' + HINT);
-      };
-      try { r.start(); } catch (e) { mb.classList.remove('rec'); say('الميكروفون مش متاح دلوقتي.' + HINT); }
-    };
-    go(['ar-EG', 'ar-SA', 'ar']);
-  };
+  const mb = $('#qmic'); if (mb) mb.onclick = () => micToggle();
   document.querySelectorAll('[data-qk]').forEach((b) => b.onclick = () => { const q = store.qk.find((x) => x.i === +b.dataset.qk); if (!q) return; const e = { i: store.nx, m: THIS, d: now.getDate(), k: 'o', c: q.c, a: q.a, n: q.l.slice(0, 30) }; toast('اتسجل ' + q.l + ' ✓' + budgetNote(q.c)); save({ ...store, e: [...store.e, e], nx: store.nx + 1 }); });
 }
 
@@ -819,7 +833,7 @@ function adminView() {
 function render() {
   applyTheme();
   if (!user) { sh = null; drawSheet(); return authView(); }
-  if (!loaded) { app.innerHTML = '<p class="boot">جاري تحميل بياناتك...</p>'; return; }
+  if (!loaded) { if (!$('.boot')) app.innerHTML = LOADER(LOADLINES[Math.floor(Math.random() * LOADLINES.length)]); return; }
   if (tab === 'log') logView(); else if (tab === 'debts') debtsView(); else if (tab === 'reports') reportsView(); else if (tab === 'wallets') walletsView(); else if (tab === 'admin' && isAdm) adminView(); else if (tab === 'settings' || tab.startsWith('setup')) settingsView(); else homeView();
 }
 window.addEventListener('hashchange', () => { tab = location.hash.replace('#', '') || 'home'; flash = ''; setMsg = ''; confirmImp = false; delId = null; edId = null; wst = { del: false, rst: false, undo: false }; payOpen = null; delDebt = null; if (sh) { sh = null; drawSheet(); } render(); scrollTo(0, 0); });
