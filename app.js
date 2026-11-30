@@ -492,8 +492,10 @@ const LOADER = (l) => '<div class="boot"><svg class="wl" viewBox="0 0 120 110" w
 const LOADLINES = ["فلوسك في أمان، لحظة ونرتّبها لك 💚","كل جنيه بيتحسب.. ثواني ونبدأ","بنجهّز محفظتك، ثواني وتبقى جاهزة","خطوة صغيرة النهارده، راحة بالك بكرة"];
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const dparse = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? new Date(v + 'T12:00:00') : null;
-const mbetween = (a, b) => { let n = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth(); if (b.getDate() < a.getDate()) n--; return n; };
+const mbetween = (a, b) => { let n = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth(); if (b.getDate() < a.getDate() && b.getDate() !== new Date(b.getFullYear(), b.getMonth() + 1, 0).getDate()) n--; return n; };
 const dplan = (sd, ed) => { const a = dparse(sd), b = dparse(ed); if (!a || !b || b < a) return null; const n = Math.max(1, mbetween(a, b) + 1), el = Math.min(n, Math.max(0, mbetween(a, now) + 1)); return { a, n, el, left: n - el }; };
+const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const autoEnd = (sd, t, mo) => { const a = dparse(sd); if (!a || !(t > 0) || !(mo > 0)) return null; const n = Math.max(1, Math.ceil(t / mo - 1e-9)), tm = new Date(a.getFullYear(), a.getMonth() + n - 1, 1, 12), dim = new Date(tm.getFullYear(), tm.getMonth() + 1, 0).getDate(); tm.setDate(Math.min(a.getDate(), dim)); const last = Math.round((t - mo * (n - 1)) * 100) / 100; return { ed: ymd(tm), n, last, small: last > 0 && last < mo - 0.005 }; };
 const dlab = (v) => new Date(v + 'T12:00:00').toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
 function gmInfo(g) {
   const [sy, sm] = (g.s || THIS).split('-').map(Number), k = Math.min(g.m, Math.max(1, (now.getFullYear() * 12 + now.getMonth() + 1) - (sy * 12 + sm) + 1));
@@ -555,7 +557,7 @@ function debtsView() {
   const sum = (a) => a.reduce((t, x) => t + debtRem(x), 0);
   const card = (x) => { const pd = debtPaid(x), rem = debtRem(x), p = Math.min(100, pd / x.t * 100), done = rem === 0;
     return `<div class="card debt"><div class="t2"><b>${esc(x.p)}</b><span class="${x.w === 'me' ? 'bad' : 'ok'}">${done ? 'تم السداد ✓' : 'باقي ' + fmt(rem)}</span></div>
-    <small class="sub">${x.w === 'me' ? 'عليك' : 'ليك'} · الإجمالي ${fmt(x.t)}${x.mo ? ' · قسط ' + fmt(x.mo) + (x.dd ? ' يوم ' + x.dd : '') : ''}${x.n ? ' · ' + esc(x.n) : ''}</small>${x.py.length ? `<small class="sub" style="display:block">آخر ${x.w === 'me' ? 'دفعة' : 'استلام'}: ${(() => { const l = [...x.py].sort((p, q) => (p.m + String(p.d).padStart(2, '0')).localeCompare(q.m + String(q.d).padStart(2, '0'))).pop(); return l.d + '/' + l.m.slice(5) + '/' + l.m.slice(0, 4); })()} · ${x.py.length} ${x.py.length > 2 ? 'دفعات' : 'دفعة'}</small>` : ''}${(() => { const pl = dplan(x.sd, x.ed); return pl ? `<small class="sub" style="display:block">من ${dlab(x.sd)} لحد ${dlab(x.ed)} · ${pl.n} شهر${pl.el > 0 ? ` · عدّى ${pl.el} وفاضل ${pl.left}` : ` · لسه ما بدأش`}${pl.el > 0 && !done ? ` · باقي ${fmt(rem)} من النهارده` : ''}</small>` : ''; })()}
+    <small class="sub">${x.w === 'me' ? 'عليك' : 'ليك'} · الإجمالي ${fmt(x.t)}${x.mo ? ' · قسط ' + fmt(x.mo) + (x.dd ? ' يوم ' + x.dd : '') : ''}${x.n ? ' · ' + esc(x.n) : ''}</small>${x.py.length ? `<small class="sub" style="display:block">آخر ${x.w === 'me' ? 'دفعة' : 'استلام'}: ${(() => { const l = [...x.py].sort((p, q) => (p.m + String(p.d).padStart(2, '0')).localeCompare(q.m + String(q.d).padStart(2, '0'))).pop(); return l.d + '/' + l.m.slice(5) + '/' + l.m.slice(0, 4); })()} · ${x.py.length} ${x.py.length > 2 ? 'دفعات' : 'دفعة'}</small>` : ''}${(() => { const pl = dplan(x.sd, x.ed); return pl ? `<small class="sub" style="display:block">من ${dlab(x.sd)} لحد ${dlab(x.ed)} · ${pl.n} شهر${pl.el > 0 ? ` · عدّى ${pl.el} وفاضل ${pl.left}` : ` · لسه ما بدأش`}${x.mo > 0 && x.mo < x.t && pl.n === Math.ceil(x.t / x.mo - 1e-9) && x.t - x.mo * (pl.n - 1) < x.mo - 0.005 ? ` · آخر قسط ${fmt(x.t - x.mo * (pl.n - 1))}` : ''}${pl.el > 0 && !done ? ` · باقي ${fmt(rem)} من النهارده` : ''}</small>` : ''; })()}
     <div class="hb"><div class="b"><i style="width:${Math.max(2, p)}%;background:${x.w === 'me' ? '#d33a45' : '#73a89a'}"></i></div><div class="t"><span>${x.w === 'me' ? 'اتدفع' : 'اتسدد'} ${fmt(pd)}</span><span>${Math.round(p)}٪</span></div></div>
     ${histHtml(x)}
     ${payOpen === x.i ? `<label for="pa">${x.w === 'me' ? 'المبلغ اللي دفعته' : 'المبلغ اللي استلمته'}</label><input id="pa" type="text" inputmode="decimal" value="${x.mo ? Math.min(x.mo, rem) : rem}"><label for="pdt">${x.w === 'me' ? 'تاريخ الدفع' : 'تاريخ الاستلام'}</label><input id="pdt" type="date" value="${TODAY}" max="${TODAY}"><div class="chips" style="margin-top:8px"><button type="button" class="chip on" id="plog">${x.w === 'me' ? 'يتسجل كمصروف' : 'يتسجل كدخل'}</button></div><button class="btn" id="pgo" type="button">تأكيد</button> <button class="btn ghost" id="pno" type="button">إلغاء</button>` : `<div class="srow2">${done ? '' : `<button class="btn sec" data-pay="${x.i}" type="button">${x.w === 'me' ? 'سجّل دفعة' : 'سجّل استلام'}</button>`}<button class="btn ghost" data-hist="${x.i}" type="button">${histOpen === x.i ? 'اقفل السجل' : 'سجل السداد (' + x.py.length + ')'}</button><button class="btn ghost" data-ddel="${x.i}" type="button">${delDebt === x.i ? 'تأكيد الحذف' : 'حذف'}</button></div>`}</div>`; };
@@ -568,8 +570,8 @@ function debtsView() {
   <label for="dt">المبلغ الكلي (جنيه)</label><input id="dt" type="text" inputmode="decimal">
   <label for="dm">القسط الشهري (اختياري)</label><input id="dm" type="text" inputmode="decimal">
   <label for="dd">يوم القسط من الشهر (اختياري، 1 لـ 28)</label><input id="dd" type="text" inputmode="numeric">
-  <label for="dsd">تاريخ البداية (اختياري)</label><input id="dsd" type="date">
-  <label for="ded">تاريخ النهاية (اختياري)</label><input id="ded" type="date">
+  <label for="dsd">تاريخ أول قسط / البداية (اختياري)</label><input id="dsd" type="date">
+  <label for="ded">تاريخ النهاية (اختياري، لو كتبت القسط الشهري وأول قسط بيتحسب لوحده)</label><input id="ded" type="date">
   <p class="sub" id="dprev"></p>
   <div class="chips" style="margin-top:8px"><button type="button" class="chip on" id="dpast">لو البداية فاتت: اعتبر الأقساط اللي عدّت اتسددت</button></div>
   <label for="dn">ملاحظة (اختياري)</label><input id="dn" type="text" maxlength="40">
@@ -608,15 +610,18 @@ function debtsView() {
     if (logIt) { e = [...e, { i: nx, m: pm, d: pdy, k: x.w === 'me' ? 'o' : 'i', c: x.w === 'me' ? 'other' : 'in', a: amt, n: ((x.w === 'me' ? 'قسط ' : 'استلام ') + x.p).slice(0, 30) }]; nx++; }
     payOpen = null; toast('اتسجلت الدفعة ✓'); save({ ...store, db, e, nx });
   };
-  const dprev = () => { const pl = dplan($('#dsd').value, $('#ded').value), t = num($('#dt').value), el = $('#dprev'); if (!$('#dsd').value || !$('#ded').value) { el.textContent = ''; return; } if (!pl) { el.textContent = 'تاريخ النهاية لازم يكون بعد البداية.'; return; } const mo = num($('#dm').value) || (t ? Math.ceil(t / pl.n) : 0); el.textContent = 'المدة ' + pl.n + ' شهر' + (mo ? ' · القسط ' + fmt(mo) : '') + (pl.el > 0 ? ' · عدّى ' + pl.el + ' وفاضل ' + pl.left + (mo ? ' · الباقي ' + fmt(Math.max(0, t - mo * pl.el)) : '') : ' · لسه ما بدأش'); };
+  const dprev = () => { const pl = dplan($('#dsd').value, $('#ded').value), t = num($('#dt').value), el = $('#dprev'); const sdv = $('#dsd').value, edv = $('#ded').value, mo1 = num($('#dm').value);
+    if (sdv && !edv && mo1 && t) { const ae = autoEnd(sdv, t, mo1); if (!ae) { el.textContent = ''; return; } const p2 = dplan(sdv, ae.ed); el.textContent = ae.n + ' قسط · آخر قسط يوم ' + dlab(ae.ed) + (ae.small ? ' (قيمته ' + fmt(ae.last) + ')' : '') + (p2.el > 0 ? ' · عدّى ' + p2.el + ' وفاضل ' + p2.left + ' · الباقي ' + fmt(Math.max(0, t - mo1 * p2.el)) : ' · لسه ما بدأش'); return; }
+    if (!sdv || !edv) { el.textContent = ''; return; } if (!pl) { el.textContent = 'تاريخ النهاية لازم يكون بعد البداية.'; return; } const mo = num($('#dm').value) || (t ? Math.ceil(t / pl.n) : 0); el.textContent = 'المدة ' + pl.n + ' شهر' + (mo ? ' · القسط ' + fmt(mo) : '') + (pl.el > 0 ? ' · عدّى ' + pl.el + ' وفاضل ' + pl.left + (mo ? ' · الباقي ' + fmt(Math.max(0, t - mo * pl.el)) : '') : ' · لسه ما بدأش'); };
   ['dsd', 'ded', 'dt', 'dm'].forEach((id) => $('#' + id).addEventListener('input', dprev));
   const dpast = $('#dpast'); dpast.onclick = () => dpast.classList.toggle('on');
   $('#dadd').onclick = () => {
-    const p = $('#dp').value.trim().slice(0, 30), t = num($('#dt').value), mo0 = num($('#dm').value), ddv = $('#dd').value.trim(), sd = $('#dsd').value, ed = $('#ded').value;
+    const p = $('#dp').value.trim().slice(0, 30), t = num($('#dt').value), mo0 = num($('#dm').value), ddv = $('#dd').value.trim(), sd = $('#dsd').value; let ed = $('#ded').value;
     let dd = ddv ? parseInt(digits(ddv), 10) : 0;
     if (!p || !t) { $('#dmsg').textContent = 'اكتب الاسم والمبلغ الكلي.'; return; }
     if (ddv && !(dd >= 1 && dd <= 28)) { $('#dmsg').textContent = 'اليوم من 1 لـ 28.'; return; }
-    if ((sd && !ed) || (!sd && ed)) { $('#dmsg').textContent = 'اكتب تاريخ البداية والنهاية مع بعض.'; return; }
+    if (sd && !ed && mo0) { const ae = autoEnd(sd, t, mo0); if (ae) ed = ae.ed; }
+    if ((sd && !ed) || (!sd && ed)) { $('#dmsg').textContent = 'اكتب تاريخ النهاية، أو اكتب القسط الشهري مع تاريخ أول قسط.'; return; }
     const pl = sd ? dplan(sd, ed) : null; if (sd && !pl) { $('#dmsg').textContent = 'تاريخ النهاية لازم يكون بعد البداية.'; return; }
     let mo = mo0; if (pl && !mo) mo = Math.ceil(t / pl.n); if (pl && !dd) dd = Math.min(28, pl.a.getDate());
     let py = [];
