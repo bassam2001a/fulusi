@@ -432,7 +432,7 @@ function authMsg(e) {
 const TABS = [['home', 'الرئيسية', 'home'], ['log', 'الحركات', 'list'], ['debts', 'الديون', 'wallet'], ['reports', 'التقارير', 'chart'], ['settings', 'الإعدادات', 'sliders']];
 function shell(body) {
   const s = stats(THIS);
-  app.innerHTML = `<div class="wrap"><div class="top"><div><h1>فلوسي</h1><a class="wchip" href="#wallets">${esc(curName())} ▾</a><p class="fact">${s.total > 0 ? 'المتبقي ' + fmt(s.left) : 'ابدأ بدخلك الشهري'}</p></div><div style="text-align:end" class="tr">${tab === 'home' ? `<a class="btn ghost out gear" href="#setup" aria-label="الضبط السريع">${ic('gear')}<span>ضبط</span></a>` : ''}<button class="btn ghost out" id="out" type="button">${ic('logout')}<span>خروج</span></button><div class="status" id="status">${esc(syncState)}</div></div></div>${subBar()}${body}
+  app.innerHTML = `<div class="wrap"><div class="top"><div><h1>فلوسي</h1><a class="wchip" href="#wallets">${esc(curName())} ▾</a><p class="fact">${s.total > 0 ? 'المتبقي ' + fmt(s.left) : 'ابدأ بدخلك الشهري'}</p></div><div style="text-align:end" class="tr">${tab === 'home' ? `<a class="btn ghost out gear" href="#setup" aria-label="الضبط السريع">${ic('gear')}<span>إعدادات سريعة</span></a>` : ''}<button class="btn ghost out" id="out" type="button">${ic('logout')}<span>خروج</span></button><div class="status" id="status">${esc(syncState)}</div></div></div>${subBar()}${body}
   <div class="note">${esc(user.email)} · بياناتك متخزنة على حسابك وبتتزامن بين أجهزتك.</div></div>
   <nav class="tabbar">${TABS.map(([k, l, i], n) => (n === 2 ? `<span class="tabadd">${access().ok ? `<button id="fab" type="button" aria-label="سجّل حركة">${ic('plus')}</button><small>سجّل</small>` : ''}</span>` : '') + `<a href="#${k}" class="${(tab.startsWith('setup') ? 'home' : tab) === k ? 'on' : ''}"><i class="tic">${ic(i)}</i><span>${l}</span></a>`).join('')}</nav>`;
   $('#out').onclick = () => signOut(auth);
@@ -548,9 +548,8 @@ function homeView() {
   const due = store.db.filter((x) => x.mo > 0 && debtRem(x) > 0 && !x.py.some((p) => p.m === THIS)).filter((x) => !x.dd || now.getDate() >= x.dd - 3);
   const recent = [...s.mine].sort((a, b) => b.d - a.d || b.i - a.i).slice(0, 4);
   shell(`${s.total === 0 ? '<div class="warn"><b>ابدأ من هنا</b><br>اكتب دخلك الشهري في «إعدادات»، وبعدها سجّل مصروفك بزر +.</div>' : ''}
-  ${s.total > 0 ? `<div class="allow"><small>تقدر تصرف النهارده</small><b class="${allow > 0 ? '' : 'bad'}">${fmt(allow)}</b><small>صرفت النهارده ${fmt(todaySp)} · باقي ${left} يوم في الشهر</small>${res > 0 ? `<small>محجوز للثابت والأقساط القادمة: ${fmt(res)}</small>` : ''}${free < 0 ? '<small class="bad">المتبقي مش كفاية للثابت والأقساط اللي جاية.</small>' : ''}</div>` : ''}
-  <button class="hero" id="heroadd" type="button">${ic('plus')}<span>سجّل مصروف</span></button>
-  <form class="qline" id="qf" autocomplete="off"><input id="qin" type="text" placeholder="أو اكتب: صرفت 50 مواصلات" enterkeyhint="send">${SR ? `<button type="button" class="mic" id="qmic" aria-label="سجّل بصوتك">${ic('mic')}</button>` : ''}<button type="submit" class="go">سجّل</button></form><p class="qhint" id="qmsg">مثال: «صرفت 50 مواصلات» أو «قبضت 2000 مرتب»</p><div id="qprev"></div>
+  ${s.total > 0 ? `<div class="allow"><small>تقدر تصرف النهارده</small><b class="${allow > 0 ? '' : 'low'}">${fmt(allow)}</b>${allow > 0 ? '' : '<small class="lowt">وصلت لحد النهارده، خلّي الباقي للأيام الجاية</small>'}<small>صرفت النهارده ${fmt(todaySp)} · باقي ${left} يوم في الشهر</small>${res > 0 ? `<small>محجوز للثابت والأقساط القادمة: ${fmt(res)}</small>` : ''}${free < 0 ? '<small class="bad">المتبقي مش كفاية للثابت والأقساط اللي جاية.</small>' : ''}</div>` : ''}
+  <form class="qline" id="qf" autocomplete="off"><input id="qin" type="text" placeholder="أو اكتب: صرفت 50 مواصلات" enterkeyhint="send">${SR ? `<button type="button" class="mic" id="qmic" aria-label="سجّل بصوتك">${ic('mic')}</button>` : ''}<button type="submit" class="go">سجّل</button></form><p class="qhint" id="qmsg">اكتب أو اتكلم: «50 مواصلات» · أو دوس + تحت للتسجيل بالتفاصيل</p><div id="qprev"></div>
   ${store.qk.length ? `<div class="chips qk">${store.qk.map((q) => `<button type="button" class="chip" data-qk="${q.i}">${ic(q.c)}<span>${esc(q.l)} · ${fmt(q.a)}</span></button>`).join('')}</div>` : ''}
   <section><p class="eyebrow">${mname(THIS)}</p><h2>وضعك دلوقتي</h2>
   <div class="facts"><div><span>إجمالي الدخل</span><b>${fmt(s.total)}</b></div><div><span>مصروف</span><b>${fmt(s.spent)}</b></div><div><span>ادخرته</span><b>${fmt(s.sv)}</b></div><div><span>المتبقي</span><b>${fmt(s.left)}</b></div><div><span>تصرف في اليوم (${left} يوم باقي)</span><b>${fmt(Math.max(0, free) / left)}</b></div></div>
@@ -566,7 +565,7 @@ function homeView() {
   ${r(2, `رغبات (${100 - store.np - store.sp}٪)`, `الحد ${fmt(want)}، صرفت ${fmt(s.bucket('want'))}`, fmt(want - s.bucket('want')), s.bucket('want') <= want)}
   ${r(3, `ادخار (${store.sp}٪)`, `الهدف ${fmt(sg)}، ادخرت ${fmt(s.bucket('save'))}`, fmt(s.bucket('save')), s.bucket('save') >= sg)}
   <p class="sub" style="font-size:13px">الرقم على الشمال هو المتبقي من الحد. غيّر النسب من «إعدادات».</p></section>` : ''}`);
-  $('#heroadd').onclick = openSheet;
+  { const ha = $('#heroadd'); if (ha) ha.onclick = openSheet; }
   $('#qf').onsubmit = (ev) => { ev.preventDefault(); quickAdd($('#qin').value); };
   const mb = $('#qmic'); if (mb) mb.onclick = () => micToggle();
   { const qi = $('#qin'); if (qi) qi.oninput = () => { qForce = ''; qPrev(); }; }
@@ -990,4 +989,4 @@ onAuthStateChanged(auth, (u) => {
   const go = () => { document.removeEventListener('pointerup', go, true); if (user && Notification.permission === 'default') pushOn(); };
   document.addEventListener('pointerup', go, true);
 });
-// v23
+// v24
