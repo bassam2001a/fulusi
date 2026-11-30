@@ -32,11 +32,23 @@ const mkey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2,
 const now = new Date(); const THIS = mkey(now);
 const mname = (m) => new Date(m + '-01T12:00:00').toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' });
 
+let mainStore = EMPTY(), wl = { n: 'محفظتي', x: [] }, aw = 'main';
 let user = null, store = EMPTY(), tab = location.hash.replace('#', '') || 'home', viewMonth = THIS;
 let loaded = false, syncState = '', unsub = null, flash = '', authMode = 'in', authErr = '';
 
 const lsKey = (uid) => 'fulusi.v1.' + uid;
-function cacheLocal() { try { if (user) localStorage.setItem(lsKey(user.uid), JSON.stringify(store)); } catch (e) {} }
+const awKey = (uid) => 'fulusi.aw.' + uid;
+const rootRaw = () => ({ ...mainStore, wn: wl.n, ws: wl.x.map((w) => ({ id: w.id, n: w.n, d: w.d })) });
+function cacheLocal() { try { if (user) localStorage.setItem(lsKey(user.uid), JSON.stringify(rootRaw())); } catch (e) {} }
+function loadRoot(raw) {
+  mainStore = clean(raw);
+  wl.n = String(raw.wn || 'محفظتي').slice(0, 20);
+  wl.x = (Array.isArray(raw.ws) ? raw.ws : []).filter((w) => w && w.id && w.d).slice(0, 4).map((w) => ({ id: String(w.id), n: String(w.n || 'محفظة').slice(0, 20), d: clean(w.d) }));
+  let a = 'main'; try { a = localStorage.getItem(awKey(user.uid)) || 'main'; } catch (e) {}
+  aw = a === 'main' || wl.x.some((w) => w.id === a) ? a : 'main';
+  store = aw === 'main' ? mainStore : wl.x.find((w) => w.id === aw).d;
+}
+const curName = () => aw === 'main' ? wl.n : (wl.x.find((w) => w.id === aw) || { n: wl.n }).n;
 function clean(p) {
   const s = EMPTY();
   s.inc = Math.max(0, +p.inc || 0); s.gn = String(p.gn || '').slice(0, 40); s.gt = Math.max(0, +p.gt || 0);
@@ -142,7 +154,7 @@ function zakatCalc() {
   let eq = 0, val = 0; GK.forEach((k) => { const w = num(g[k] || ''); eq += w * k / 24; val += w * goldP.p[k].b; });
   if (!eq) return '<p class="sub" style="font-size:13px">اكتب وزن دهبك بالجرام (اللي تعرفه بس) وهتشوف قيمته والزكاة.</p>';
   const ok = eq >= 85;
-  return `<div class="card"><div class="t2" style="gap:12px"><b>قيمة دهبك لو بعته</b><span>${gFmt(val)}</span></div><small class="sub">يعادل ${eq.toFixed(1)} جرام عيار 24 · النصاب 85 جرام عيار 24</small>
+  return `<div class="card"><div><b>قيمة دهبك لو بعته:</b> ${gFmt(val)}</div><small class="sub">يعادل ${eq.toFixed(1)} جرام عيار 24 · النصاب 85 جرام عيار 24</small>
   <p style="margin:10px 0 0">${ok ? `<b>عليك زكاة ${gFmt(val * 0.025)}</b> (٢٫٥٪) لو الدهب معاك سنة هجرية كاملة` : `<b>مفيش زكاة</b>، دهبك أقل من النصاب (ناقص ${(85 - eq).toFixed(1)} جرام)`}</p></div>`;
 }
 function goldHtml() {
@@ -180,10 +192,14 @@ async function checkAdmin() {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkAdmin(); });
 async function save(next) {
   if (!access().ok) { toast(BLOCKMSG); return; }
-  store = next; cacheLocal(); render();
+  store = next; if (aw === 'main') mainStore = next; else { const w = wl.x.find((y) => y.id === aw); if (w) w.d = next; }
+  return commit();
+}
+async function commit() {
+  cacheLocal(); render();
   if (!user) return;
   syncState = offNow() ? 'أوفلاين: اتحفظ على جهازك وهيتزامن لما النت يرجع' : 'جاري الحفظ...'; paintStatus();
-  try { await setDoc(doc(db, 'users', user.uid), { ...store, updatedAt: Date.now() }); syncState = 'تم الحفظ ومتزامن ✓'; }
+  try { await setDoc(doc(db, 'users', user.uid), { ...rootRaw(), updatedAt: Date.now() }); syncState = 'تم الحفظ ومتزامن ✓'; }
   catch (e) { syncState = 'مش متزامن لسه (هيتحفظ لما الإنترنت يرجع)'; }
   paintStatus();
 }
@@ -336,7 +352,7 @@ function authMsg(e) {
 const TABS = [['home', 'الرئيسية', 'home'], ['log', 'الحركات', 'list'], ['debts', 'الديون', 'wallet'], ['reports', 'التقارير', 'chart'], ['settings', 'الإعدادات', 'sliders']];
 function shell(body) {
   const s = stats(THIS);
-  app.innerHTML = `<div class="wrap"><div class="top"><div><h1>فلوسي</h1><p class="fact">${s.total > 0 ? 'المتبقي ' + fmt(s.left) : 'ابدأ بدخلك الشهري'}</p></div><div style="text-align:end" class="tr">${tab === 'home' ? `<a class="btn ghost out gear" href="#setup" aria-label="الضبط السريع">${ic('gear')}<span>ضبط</span></a>` : ''}<button class="btn ghost out" id="out" type="button">${ic('logout')}<span>خروج</span></button><div class="status" id="status">${esc(syncState)}</div></div></div>${subBar()}${body}
+  app.innerHTML = `<div class="wrap"><div class="top"><div><h1>فلوسي</h1><a class="wchip" href="#wallets">${esc(curName())} ▾</a><p class="fact">${s.total > 0 ? 'المتبقي ' + fmt(s.left) : 'ابدأ بدخلك الشهري'}</p></div><div style="text-align:end" class="tr">${tab === 'home' ? `<a class="btn ghost out gear" href="#setup" aria-label="الضبط السريع">${ic('gear')}<span>ضبط</span></a>` : ''}<button class="btn ghost out" id="out" type="button">${ic('logout')}<span>خروج</span></button><div class="status" id="status">${esc(syncState)}</div></div></div>${subBar()}${body}
   <div class="note">${esc(user.email)} · بياناتك متخزنة على حسابك وبتتزامن بين أجهزتك.</div></div>
   <nav class="tabbar">${TABS.map(([k, l, i], n) => (n === 2 ? `<span class="tabadd">${access().ok ? `<button id="fab" type="button" aria-label="سجّل حركة">${ic('plus')}</button><small>سجّل</small>` : ''}</span>` : '') + `<a href="#${k}" class="${(tab.startsWith('setup') ? 'home' : tab) === k ? 'on' : ''}"><i class="tic">${ic(i)}</i><span>${l}</span></a>`).join('')}</nav>`;
   $('#out').onclick = () => signOut(auth);
@@ -424,7 +440,28 @@ function homeView() {
   <p class="sub" style="font-size:13px">الرقم على الشمال هو المتبقي من الحد. غيّر النسب من «إعدادات».</p></section>` : ''}`);
   $('#heroadd').onclick = openSheet;
   $('#qf').onsubmit = (ev) => { ev.preventDefault(); quickAdd($('#qin').value); };
-  const mb = $('#qmic'); if (mb) mb.onclick = () => { try { const r = new SR(); r.lang = 'ar-EG'; r.interimResults = false; r.maxAlternatives = 1; mb.classList.add('rec'); r.onresult = (ev) => { $('#qin').value = ev.results[0][0].transcript; $('#qmsg').textContent = 'سمعت: «' + ev.results[0][0].transcript + '». اضغط سجّل.'; }; r.onerror = () => { $('#qmsg').textContent = 'الميكروفون مش شغال هنا. اكتب بإيدك.'; }; r.onend = () => mb.classList.remove('rec'); r.start(); } catch (e) { $('#qmsg').textContent = 'الميكروفون مش متاح على الجهاز ده.'; } };
+  const mb = $('#qmic'); if (mb) mb.onclick = () => {
+    const say = (t) => { const el = $('#qmsg'); if (el) el.textContent = t; };
+    const HINT = ' تقدر تضغط على خانة الكتابة وتستخدم ميكروفون كيبورد موبايلك.';
+    const go = (langs) => {
+      let got = '', err = '', r;
+      try { r = new SR(); } catch (e) { say('الميكروفون مش متاح على الجهاز ده.' + HINT); return; }
+      r.lang = langs[0]; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+      mb.classList.add('rec'); say('بسمعك... اتكلم دلوقتي');
+      r.onresult = (ev) => { let t = ''; for (let k = 0; k < ev.results.length; k++) t += ev.results[k][0].transcript + ' '; got = t.trim(); const q = $('#qin'); if (q && got) q.value = got; say(got ? 'سمعت: «' + got + '». اضغط سجّل.' : 'بسمعك...'); };
+      r.onerror = (ev) => { err = ev.error || 'x'; };
+      r.onend = () => {
+        mb.classList.remove('rec');
+        if (got) return;
+        if (langs.length > 1 && err !== 'not-allowed' && err !== 'service-not-allowed') return go(langs.slice(1));
+        if (err === 'not-allowed' || err === 'service-not-allowed') say('المتصفح مش مدّي الميكروفون إذن. فعّله من إعدادات الموقع.' + HINT);
+        else if (err === 'network') say('خدمة الصوت محتاجة نت.' + HINT);
+        else say('سمعت صوت بس ما قدرتش أحوّله لكلام (كود: ' + (err || 'مفيش') + ').' + HINT);
+      };
+      try { r.start(); } catch (e) { mb.classList.remove('rec'); say('الميكروفون مش متاح دلوقتي.' + HINT); }
+    };
+    go(['ar-EG', 'ar-SA', 'ar']);
+  };
   document.querySelectorAll('[data-qk]').forEach((b) => b.onclick = () => { const q = store.qk.find((x) => x.i === +b.dataset.qk); if (!q) return; const e = { i: store.nx, m: THIS, d: now.getDate(), k: 'o', c: q.c, a: q.a, n: q.l.slice(0, 30) }; toast('اتسجل ' + q.l + ' ✓' + budgetNote(q.c)); save({ ...store, e: [...store.e, e], nx: store.nx + 1 }); });
 }
 
@@ -471,14 +508,66 @@ function debtsView() {
   };
 }
 
-let delId = null;
+
+let wst = { del: false, rst: false }, wmsg = '';
+const rbKey = () => 'fulusi.rb.' + (user ? user.uid : '') + '.' + aw;
+function switchW(id) {
+  aw = id; try { localStorage.setItem(awKey(user.uid), id); } catch (e) {}
+  store = id === 'main' ? mainStore : wl.x.find((w) => w.id === id).d; viewMonth = THIS; wst = { del: false, rst: false };
+}
+function walletsView() {
+  const all = [{ id: 'main', n: wl.n, d: mainStore }, ...wl.x];
+  let rb = null; try { rb = localStorage.getItem(rbKey()); } catch (e) {}
+  const cnt = (d) => d.e.length + ' حركة';
+  shell(`<a class="backl" href="#home">${ic('chev')}<span>الرئيسية</span></a>
+  <section><p class="eyebrow">كل محفظة ليها حساباتها وحركاتها لوحدها</p><h2>محافظي</h2>
+  ${all.map((w) => `<div class="card debt"><div class="t2"><b>${esc(w.n)}</b><span class="ok">${w.id === aw ? 'المفتوحة دلوقتي ✓' : ''}</span></div><small class="sub">${cnt(w.d)}${w.d.inc ? ' · دخل ' + fmt(w.d.inc) : ''}</small>${w.id === aw ? '' : `<div class="srow2"><button class="btn sec" data-wsel="${w.id}" type="button">افتح المحفظة دي</button></div>`}</div>`).join('')}
+  ${wl.x.length < 4 ? `<label for="wnn">محفظة جديدة (اسمها)</label><input id="wnn" type="text" maxlength="20" placeholder="مثلاً: الشغل، البيت"><button class="btn sec" id="wadd" type="button">إضافة محفظة</button>` : '<p class="sub" style="font-size:13px">وصلت لأقصى عدد محافظ (5).</p>'}
+  <p class="msg">${esc(wmsg)}</p></section>
+  <section><p class="eyebrow">المحفظة المفتوحة: ${esc(curName())}</p><h2>إدارة المحفظة دي</h2>
+  <label for="wrn">اسم المحفظة</label><input id="wrn" type="text" maxlength="20" value="${esc(curName())}"><button class="btn sec" id="wren" type="button">حفظ الاسم</button>
+  ${rb ? '<button class="btn sec" id="wundo" type="button">رجّع آخر مسح للمحفظة دي</button>' : ''}
+  ${wst.rst ? `<div class="warn"><b>تمسح كل بيانات «${esc(curName())}»؟</b><br>هتتمسح ${cnt(store)} وكل الأهداف والجمعيات والديون اللي فيها وتبدأ من الصفر. المحافظ التانية مش هتتأثر. تقدر ترجّعها بعد كده من زر «رجّع آخر مسح» على الجهاز ده.<div class="srow2"><button class="btn" id="wrst2" type="button" style="background:#b3402f;color:#fff">أيوه، امسح وابدأ من جديد</button><button class="btn ghost" id="wrstx" type="button">لأ، سيبها</button></div></div>` : '<button class="btn ghost" id="wrst" type="button">مسح المحفظة والبدء من جديد</button>'}
+  ${aw !== 'main' ? (wst.del ? `<div class="warn"><b>تحذف محفظة «${esc(curName())}» نهائياً؟</b><div class="srow2"><button class="btn" id="wdel2" type="button" style="background:#b3402f;color:#fff">أيوه، احذفها</button><button class="btn ghost" id="wdelx" type="button">لأ</button></div></div>` : '<button class="btn ghost" id="wdel" type="button">حذف المحفظة دي</button>') : ''}
+  </section>`);
+  document.querySelectorAll('[data-wsel]').forEach((b) => b.onclick = () => { switchW(b.dataset.wsel); wmsg = ''; applyRecurring(); location.hash = '#home'; render(); });
+  if ($('#wadd')) $('#wadd').onclick = () => {
+    if (!access().ok) { toast(BLOCKMSG); return; }
+    const n = $('#wnn').value.trim().slice(0, 20); if (!n) { wmsg = 'اكتب اسم المحفظة.'; return render(); }
+    const id = 'w' + Date.now().toString(36); wl.x.push({ id, n, d: { ...EMPTY(), th: mainStore.th } }); switchW(id); wmsg = 'اتعملت محفظة «' + n + '» وفتحتها ✓'; commit();
+  };
+  $('#wren').onclick = () => {
+    const n = $('#wrn').value.trim().slice(0, 20); if (!n) { wmsg = 'اكتب اسم.'; return render(); }
+    if (aw === 'main') wl.n = n; else wl.x.find((w) => w.id === aw).n = n; wmsg = 'اتحفظ الاسم ✓'; commit();
+  };
+  if ($('#wrst')) $('#wrst').onclick = () => { wst.rst = true; wst.del = false; render(); };
+  if ($('#wrstx')) $('#wrstx').onclick = () => { wst.rst = false; render(); };
+  if ($('#wrst2')) $('#wrst2').onclick = () => {
+    if (!access().ok) { toast(BLOCKMSG); return; }
+    try { localStorage.setItem(rbKey(), JSON.stringify(store)); } catch (e) {}
+    wst.rst = false; wmsg = 'اتمسحت المحفظة وبدأت من جديد ✓'; save({ ...EMPTY(), th: store.th });
+  };
+  if ($('#wundo')) $('#wundo').onclick = () => { try { const p = JSON.parse(rb); wmsg = 'اترجعت البيانات ✓'; save(clean(p)); localStorage.removeItem(rbKey()); } catch (e) { wmsg = 'مقدرتش أرجّعها.'; render(); } };
+  if ($('#wdel')) $('#wdel').onclick = () => { wst.del = true; wst.rst = false; render(); };
+  if ($('#wdelx')) $('#wdelx').onclick = () => { wst.del = false; render(); };
+  if ($('#wdel2')) $('#wdel2').onclick = () => { const id = aw; wl.x = wl.x.filter((w) => w.id !== id); switchW('main'); wmsg = 'اتحذفت المحفظة ✓'; commit(); };
+}
+
+let delId = null, edId = null, edErr = '';
 function logView() {
   const s = stats(viewMonth);
   const list = [...s.mine].sort((a, b) => b.d - a.d || b.i - a.i);
   shell(`<section><p class="eyebrow">${mname(viewMonth)}</p><h2>كل حركاتك</h2>${monthPicker()}
-  ${list.length === 0 ? '<p class="sub">مفيش حركات في الشهر ده.</p>' : list.map((x) => `<div class="row"><div class="ri"><span class="ico">${ic(x.k === 'i' ? 'in' : x.c)}</span><div><b>${esc(catLabel(x.c))}${x.n ? ' · ' + esc(x.n) : ''}</b><small>يوم ${x.d}</small></div></div><div style="text-align:end"><b class="${x.k === 'i' ? 'ok' : ''}">${x.k === 'i' ? '+' : '-'}${fmt(x.a)}</b><br><button class="btn ghost" data-del="${x.i}" type="button">${delId === x.i ? 'تأكيد الحذف' : 'حذف'}</button></div></div>`).join('')}
+  ${list.length === 0 ? '<p class="sub">مفيش حركات في الشهر ده.</p>' : list.map((x) => edId === x.i ? `<div class="card edit"><b>تعديل حركة</b><label for="eda">المبلغ (جنيه)</label><input id="eda" type="text" inputmode="decimal" value="${x.a}"><label for="edn">الملاحظة</label><input id="edn" type="text" maxlength="30" value="${esc(x.n || '')}"><label for="edd">اليوم من الشهر</label><input id="edd" type="text" inputmode="numeric" value="${x.d}">${x.k === 'o' ? `<label for="edc">التصنيف</label><select id="edc">${CATS.map((c) => `<option value="${c.v}" ${c.v === x.c ? 'selected' : ''}>${c.l}</option>`).join('')}</select>` : ''}<p class="msg">${esc(edErr)}</p><div class="srow2"><button class="btn" id="edsv" type="button">حفظ التعديل</button><button class="btn ghost" id="edcx" type="button">إلغاء</button></div></div>` : `<div class="row"><div class="ri"><span class="ico">${ic(x.k === 'i' ? 'in' : x.c)}</span><div><b>${esc(catLabel(x.c))}${x.n ? ' · ' + esc(x.n) : ''}</b><small>يوم ${x.d}</small></div></div><div style="text-align:end"><b class="${x.k === 'i' ? 'ok' : ''}">${x.k === 'i' ? '+' : '-'}${fmt(x.a)}</b><br><button class="btn ghost" data-ed="${x.i}" type="button">تعديل</button> <button class="btn ghost" data-del="${x.i}" type="button">${delId === x.i ? 'تأكيد الحذف' : 'حذف'}</button></div></div>`).join('')}
   <p class="sub" style="font-size:13px">${list.length} حركة في الشهر ده.</p></section>`);
   bindMonth();
+  document.querySelectorAll('[data-ed]').forEach((b) => b.onclick = () => { edId = +b.dataset.ed; edErr = ''; delId = null; render(); });
+  if ($('#edcx')) $('#edcx').onclick = () => { edId = null; render(); };
+  if ($('#edsv')) $('#edsv').onclick = () => {
+    const a = num($('#eda').value), d = parseInt(digits($('#edd').value), 10); if (!a) { edErr = 'اكتب مبلغ صحيح.'; return render(); } if (!(d >= 1 && d <= 31)) { edErr = 'اليوم من 1 لـ 31.'; return render(); }
+    const id = edId, n = $('#edn').value.trim().slice(0, 30), c = $('#edc') ? $('#edc').value : null; edId = null;
+    save({ ...store, e: store.e.map((x) => x.i === id ? { ...x, a, d, n, c: c || x.c } : x) });
+  };
   document.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => { const id = +b.dataset.del; if (delId === id) { delId = null; save({ ...store, e: store.e.filter((x) => x.i !== id) }); } else { delId = id; render(); } });
 }
 
@@ -679,20 +768,20 @@ function render() {
   applyTheme();
   if (!user) { sh = null; drawSheet(); return authView(); }
   if (!loaded) { app.innerHTML = '<p class="boot">جاري تحميل بياناتك...</p>'; return; }
-  if (tab === 'log') logView(); else if (tab === 'debts') debtsView(); else if (tab === 'reports') reportsView(); else if (tab === 'admin' && isAdm) adminView(); else if (tab === 'settings' || tab.startsWith('setup')) settingsView(); else homeView();
+  if (tab === 'log') logView(); else if (tab === 'debts') debtsView(); else if (tab === 'reports') reportsView(); else if (tab === 'wallets') walletsView(); else if (tab === 'admin' && isAdm) adminView(); else if (tab === 'settings' || tab.startsWith('setup')) settingsView(); else homeView();
 }
-window.addEventListener('hashchange', () => { tab = location.hash.replace('#', '') || 'home'; flash = ''; setMsg = ''; confirmImp = false; delId = null; payOpen = null; delDebt = null; if (sh) { sh = null; drawSheet(); } render(); scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { tab = location.hash.replace('#', '') || 'home'; flash = ''; setMsg = ''; confirmImp = false; delId = null; edId = null; wst = { del: false, rst: false }; payOpen = null; delDebt = null; if (sh) { sh = null; drawSheet(); } render(); scrollTo(0, 0); });
 
 onAuthStateChanged(auth, (u) => {
   if (unsub) { unsub(); unsub = null; }
   user = u; loaded = false;
-  if (!u) { stopSubs(); store = EMPTY(); return render(); }
+  if (!u) { stopSubs(); store = mainStore = EMPTY(); wl = { n: 'محفظتي', x: [] }; aw = 'main'; return render(); }
   startSubs(u);
-  try { const c = localStorage.getItem(lsKey(u.uid)); if (c) { store = clean(JSON.parse(c)); loaded = true; } } catch (e) {}
+  try { const c = localStorage.getItem(lsKey(u.uid)); if (c) { loadRoot(JSON.parse(c)); loaded = true; } } catch (e) {}
   render();
   unsub = onSnapshot(doc(db, 'users', u.uid), { includeMetadataChanges: true }, (snap) => {
-    if (snap.exists()) { if (!snap.metadata.hasPendingWrites) { store = clean(snap.data()); cacheLocal(); } }
-    else if (!loaded) store = EMPTY();
+    if (snap.exists()) { if (!snap.metadata.hasPendingWrites) { loadRoot(snap.data()); cacheLocal(); } }
+    else if (!loaded) { store = mainStore = EMPTY(); wl = { n: 'محفظتي', x: [] }; aw = 'main'; }
     loaded = true; syncState = snap.metadata.fromCache ? 'شغال أوفلاين' : 'متزامن ✓'; render();
     if (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites && snap.exists()) applyRecurring();
   }, () => { loaded = true; syncState = 'مشكلة في الاتصال'; render(); });
