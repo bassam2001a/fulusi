@@ -150,3 +150,6 @@ input[type=range]{accent-color:var(--teal)}
 .parts.show-gm .ps.p-gm{display:block}
 
 .parts.show-gd .ps.p-gd{display:block}
+
+.wchip{display:inline-block;font-size:13px;color:var(--ink2);text-decoration:none;border:1px solid var(--line);border-radius:14px;padding:3px 10px;margin:2px 0 4px}
+.card.edit label{display:block;margin-top:8px}.card.edit select{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card,transparent);color:var(--ink);padding:0 12px;font:inherit}
