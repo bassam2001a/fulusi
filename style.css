@@ -179,3 +179,9 @@ input[type=range]{accent-color:var(--teal)}
 .qline .go,.qline .mic{min-height:48px}
 .chips.qamt{margin:8px 0 12px;flex-wrap:wrap;gap:8px}
 .chips.qamt .chip{min-width:52px;flex:1;min-height:44px;font-weight:700}
+.dayh{display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 4px;color:var(--ink2);font-size:13px}
+.dayh b{font-size:15px;color:var(--ink)}
+.lrow{cursor:pointer}
+.lrow .lact{margin-top:8px;display:flex;gap:8px;justify-content:flex-end}
+.lrow .lact .btn{min-height:40px;padding:6px 14px}
+.lrow.open{background:var(--sand);border-radius:10px;padding-inline:8px}
