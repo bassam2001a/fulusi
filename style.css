@@ -178,4 +178,4 @@ input[type=range]{accent-color:var(--teal)}
 .qline input{min-height:48px;font-size:16px}
 .qline .go,.qline .mic{min-height:48px}
 .chips.qamt{margin:8px 0 12px;flex-wrap:wrap;gap:8px}
-.chips.qamt .chip{min-width:56px;min-height:44px;font-weight:700}
+.chips.qamt .chip{min-width:52px;flex:1;min-height:44px;font-weight:700}
