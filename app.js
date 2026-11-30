@@ -944,4 +944,14 @@ onAuthStateChanged(auth, (u) => {
     if (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites && snap.exists()) applyRecurring();
   }, () => { loaded = true; syncState = 'مشكلة في الاتصال'; render(); });
 });
-// v20
+// auto-ask for notification permission on first touch (iOS needs a user gesture)
+let autoAsk = false;
+onAuthStateChanged(auth, (u) => {
+  if (!u || autoAsk || !pushOK()) return;
+  autoAsk = true;
+  if (Notification.permission === 'granted') { if (!myTok()) setTimeout(() => { if (user) pushOn(); }, 2500); return; }
+  if (Notification.permission !== 'default') return;
+  const go = () => { document.removeEventListener('pointerup', go, true); if (user && Notification.permission === 'default') pushOn(); };
+  document.addEventListener('pointerup', go, true);
+});
+// v21
