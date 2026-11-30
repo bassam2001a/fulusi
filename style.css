@@ -168,3 +168,5 @@ input[type=range]{accent-color:var(--teal)}
 @keyframes cfall{0%{transform:translateY(-34px);opacity:0}8%{opacity:1}30%{transform:translateY(46px);opacity:1}34%{transform:translateY(52px);opacity:0}100%{transform:translateY(52px);opacity:0}}
 @keyframes wfill{0%{transform:scaleY(.06)}88%{transform:scaleY(1)}100%{transform:scaleY(1)}}
 @media(prefers-reduced-motion:reduce){.wl .coin,.wl .wf{animation:none}.wl .wf{transform:scaleY(.6)}.wl .coin{opacity:1;transform:translateY(30px)}}
+.qpv{font-size:14px;margin:6px 0;padding:8px 10px;border-radius:10px;background:var(--sand)}
+#qprev .chips{margin:6px 0}
