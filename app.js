@@ -211,9 +211,9 @@ function micToggle() {
 function micGo(langs, tries) {
   let got = '', err = '', r;
   try { r = new SR(); } catch (e) { micRec(false); micSay('الميكروفون مش متاح على الجهاز ده.' + MICHINT); return; }
-  recog = r; clearTimeout(recTO); recTO = setTimeout(() => { try { r.stop(); } catch (e) {} clearTimeout(recWD); recWD = setTimeout(micKill, 1500); }, 15000); r.lang = langs[0]; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+  recog = r; clearTimeout(recTO); recTO = setTimeout(() => { try { r.stop(); } catch (e) {} clearTimeout(recWD); recWD = setTimeout(micKill, 1500); }, 15000); r.lang = langs[0]; r.interimResults = true; r.continuous = false; r.maxAlternatives = 5;
   micRec(true); micSay('بسمعك... اتكلم دلوقتي (اضغط تاني للإيقاف)');
-  r.onresult = (ev) => { let t = ''; for (let k = 0; k < ev.results.length; k++) t += ev.results[k][0].transcript + ' '; got = t.trim(); const q = $('#qin'); if (q && got) q.value = got; micSay(got ? 'سمعت: «' + got + '». اضغط سجّل.' : 'بسمعك...'); };
+  r.onresult = (ev) => { let t = ''; for (let k = 0; k < ev.results.length; k++) { let best = ev.results[k][0].transcript, bs = -1; if (ev.results[k].isFinal) for (let a = 0; a < ev.results[k].length; a++) { const tr = ev.results[k][a].transcript, p = parseQuick(tr); const sc = p && !p.err ? 2 + (p.cat !== 'other' || p.kind === 'i' ? 1 : 0) : 0; if (sc > bs) { bs = sc; best = tr; } } t += best + ' '; } got = t.trim(); const q = $('#qin'); if (q && got) { q.value = got; qForce = ''; qPrev(); } micSay(got ? 'سمعت: «' + got + '». اضغط سجّل.' : 'بسمعك...'); };
   r.onerror = (ev) => { err = (ev && ev.error) || 'x'; };
   r.onend = () => {
     if (recog === r) recog = null; clearTimeout(recTO); clearTimeout(recWD); recEnd = Date.now(); micRec(false);
@@ -451,7 +451,7 @@ function bindMonth() { document.querySelectorAll('[data-chips=month] .chip').for
 const nrm = (t) => digits(String(t)).replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ًٌٍَُِّْ]/g, '').trim();
 const KW = {
   food: 'اكل اكلت غدا فطار عشا قهوه شاي مطعم سوبر ماركت بقاله عصير ساندوتش وجبه طلبات شاورما كشري فول طعميه بيتزا حلويات خضار فاكهه لحمه فراخ',
-  move: 'مواصلات تاكسي اوبر مترو ميكروباص بنزين بنزينه ركوب توك كريم اتوبيس باص موتوسيكل سواق اجره',
+  move: 'مواصلات موصلات مواصله مواصلت تاكسي اوبر مترو ميكروباص بنزين بنزينه ركوب توك كريم اتوبيس باص موتوسيكل سواق اجره',
   bills: 'فاتوره فواتير كهرباء نت انترنت ايجار غاز مياه ميه موبايل رصيد اشتراك تليفون شحن واي فاي قسط',
   study: 'كورس تعليم مدرسه جامعه كتب كتاب دروس درس دراسه سنتر مذاكره',
   fun: 'سينما ترفيه لعب العاب خروجه فسحه نتفليكس كافيه بلايستيشن رحله هدايا هديه',
@@ -461,6 +461,7 @@ const IN_KW2 = 'عموله ارباح ربح استرداد مرتجع فريل�
 const INSRC = [[['مرتب', 'مرتبي', 'راتب'], 'مرتب'], [['بونص', 'حافز', 'مكافاه'], 'مكافأة'], [['عيديه'], 'عيدية'], [['اتحول'], 'تحويل'], [['عموله'], 'عمولة'], [['ارباح', 'ربح'], 'أرباح'], [['هديه', 'هدايا'], 'هدية'], [['فريلانس'], 'شغل إضافي'], [['استرداد', 'مرتجع'], 'استرداد']].map(([k, l]) => [k.map(nrm), l]);
 const SAVE_KW = 'ادخرت حوشت حوّشت ادخار حوش'.split(' ').map(nrm);
 const NW = { عشره: 10, عشرين: 20, تلاتين: 30, ثلاثين: 30, اربعين: 40, خمسين: 50, ستين: 60, سبعين: 70, تمانين: 80, ثمانين: 80, تسعين: 90, ميه: 100, ميت: 100, مايه: 100, ميتين: 200, ميتان: 200, تلتميه: 300, ربعميه: 400, خمسميه: 500, الف: 1000, الفين: 2000 };
+let qForce = '';
 function parseQuick(raw) {
   const t = nrm(raw); if (!t) return null;
   const words = t.split(/\s+/); let amt = 0, ai = -1;
@@ -472,14 +473,25 @@ function parseQuick(raw) {
   if (words.some((w) => IN_KW.includes(w) || IN_KW2.includes(w))) kind = 'i';
   else if (words.some((w) => SAVE_KW.includes(w))) cat = 'save';
   else for (const c of Object.keys(KW)) { const ks = KW[c].split(' '); const h = words.find((w) => ks.includes(w.replace(/^(ال|ب|ل)/, '')) || ks.includes(w)); if (h) { cat = c; hit = h; break; } }
+  if (kind === 'o' && cat === 'other' && !hit) { const near = (a, b) => { if (a.length < 4 || b.length < 4 || Math.abs(a.length - b.length) > 1) return false; let i = 0; while (i < a.length && a[i] === b[i]) i++; const x = a.slice(i), y = b.slice(i); return x.slice(1) === y || x === y.slice(1) || x.slice(1) === y.slice(1); }; outer: for (const c of Object.keys(KW)) { const ks = KW[c].split(' '); for (const w of words) { const w2 = w.replace(/^(ال|ب|ل)/, ''); if (ks.some((k) => near(k, w2) || near(k, w))) { cat = c; hit = w; break outer; } } } }
+  if (typeof qForce !== 'undefined' && qForce && kind === 'o') { cat = qForce; }
   const skip = new Set(['صرفت', 'دفعت', 'جبت', 'اشتريت', 'على', 'في', 'ب', 'جنيه', 'ج', 'جنيها', 'لل', 'من', 'ال', 'مصروف', 'مبلغ', ...IN_KW, ...IN_KW2, ...INSRC.flatMap(([k]) => k), ...SAVE_KW].map(nrm));
   const src = kind === 'i' ? (INSRC.find(([ks]) => words.some((w) => ks.includes(w))) || [0, ''])[1] : '';
   let note = words.filter((w, i) => i !== ai && !skip.has(w) && !/^\d/.test(w)).join(' ').slice(0, 30);
   if (src) note = (src + (note && note !== src ? ' ' + note : '')).slice(0, 30);
   return { kind, cat: kind === 'i' ? 'in' : cat, amt, note: kind === 'o' && note === nrm(catLabel(cat)) ? '' : note };
 }
+function qPrev() {
+  const el = $('#qprev'), q = $('#qin'); if (!el || !q) return;
+  const raw = q.value.trim(); if (!raw) { el.innerHTML = ''; return; }
+  const p = parseQuick(raw);
+  if (!p || p.err) { el.innerHTML = ''; return; }
+  const lab = p.kind === 'i' ? 'دخل' : catLabel(p.cat);
+  el.innerHTML = '<div class="qpv"><b>هسجّل:</b> ' + esc(fmt(p.amt)) + ' · ' + esc(lab) + (p.note ? ' · ' + esc(p.note) : '') + '</div>' + (p.kind === 'o' ? '<div class="chips">' + CATS.map((c) => '<button type="button" class="chip ' + (c.v === p.cat ? 'on' : '') + '" data-qc="' + c.v + '">' + esc(c.l) + '</button>').join('') + '</div>' : '');
+  el.querySelectorAll('[data-qc]').forEach((b) => b.onclick = () => { qForce = b.dataset.qc; qPrev(); });
+}
 function quickAdd(raw) {
-  const p = parseQuick(raw); const msg = $('#qmsg');
+  const p = parseQuick(raw); const msg = $('#qmsg'); qForce = ''; { const pv = $('#qprev'); if (pv) pv.innerHTML = ''; }
   if (!p || p.err) { if (msg) msg.textContent = p ? p.err : 'اكتب أو اتكلم الأول.'; return; }
   if (!access().ok) { toast(BLOCKMSG); return; }
   const e = { i: store.nx, m: THIS, d: now.getDate(), k: p.kind, c: p.cat, a: p.amt, n: p.note };
@@ -515,7 +527,7 @@ function homeView() {
   shell(`${s.total === 0 ? '<div class="warn"><b>ابدأ من هنا</b><br>اكتب دخلك الشهري في «إعدادات»، وبعدها سجّل مصروفك بزر +.</div>' : ''}
   ${s.total > 0 ? `<div class="allow"><small>تقدر تصرف النهارده</small><b class="${allow > 0 ? '' : 'bad'}">${fmt(allow)}</b><small>صرفت النهارده ${fmt(todaySp)} · باقي ${left} يوم في الشهر</small>${res > 0 ? `<small>محجوز للثابت والأقساط القادمة: ${fmt(res)}</small>` : ''}${free < 0 ? '<small class="bad">المتبقي مش كفاية للثابت والأقساط اللي جاية.</small>' : ''}</div>` : ''}
   <button class="hero" id="heroadd" type="button">${ic('plus')}<span>سجّل مصروف</span></button>
-  <form class="qline" id="qf" autocomplete="off"><input id="qin" type="text" placeholder="أو اكتب: صرفت 50 مواصلات" enterkeyhint="send">${SR ? `<button type="button" class="mic" id="qmic" aria-label="سجّل بصوتك">${ic('mic')}</button>` : ''}<button type="submit" class="go">سجّل</button></form><p class="qhint" id="qmsg">مثال: «صرفت 50 مواصلات» أو «قبضت 2000 مرتب»</p>
+  <form class="qline" id="qf" autocomplete="off"><input id="qin" type="text" placeholder="أو اكتب: صرفت 50 مواصلات" enterkeyhint="send">${SR ? `<button type="button" class="mic" id="qmic" aria-label="سجّل بصوتك">${ic('mic')}</button>` : ''}<button type="submit" class="go">سجّل</button></form><p class="qhint" id="qmsg">مثال: «صرفت 50 مواصلات» أو «قبضت 2000 مرتب»</p><div id="qprev"></div>
   ${store.qk.length ? `<div class="chips qk">${store.qk.map((q) => `<button type="button" class="chip" data-qk="${q.i}">${ic(q.c)}<span>${esc(q.l)} · ${fmt(q.a)}</span></button>`).join('')}</div>` : ''}
   <section><p class="eyebrow">${mname(THIS)}</p><h2>وضعك دلوقتي</h2>
   <div class="facts"><div><span>إجمالي الدخل</span><b>${fmt(s.total)}</b></div><div><span>مصروف</span><b>${fmt(s.spent)}</b></div><div><span>ادخرته</span><b>${fmt(s.sv)}</b></div><div><span>المتبقي</span><b>${fmt(s.left)}</b></div><div><span>تصرف في اليوم (${left} يوم باقي)</span><b>${fmt(Math.max(0, free) / left)}</b></div></div>
@@ -534,6 +546,7 @@ function homeView() {
   $('#heroadd').onclick = openSheet;
   $('#qf').onsubmit = (ev) => { ev.preventDefault(); quickAdd($('#qin').value); };
   const mb = $('#qmic'); if (mb) mb.onclick = () => micToggle();
+  { const qi = $('#qin'); if (qi) qi.oninput = () => { qForce = ''; qPrev(); }; }
   document.querySelectorAll('[data-qk]').forEach((b) => b.onclick = () => { const q = store.qk.find((x) => x.i === +b.dataset.qk); if (!q) return; const e = { i: store.nx, m: THIS, d: now.getDate(), k: 'o', c: q.c, a: q.a, n: q.l.slice(0, 30) }; toast('اتسجل ' + q.l + ' ✓' + budgetNote(q.c)); save({ ...store, e: [...store.e, e], nx: store.nx + 1 }); });
 }
 
@@ -954,4 +967,4 @@ onAuthStateChanged(auth, (u) => {
   const go = () => { document.removeEventListener('pointerup', go, true); if (user && Notification.permission === 'default') pushOn(); };
   document.addEventListener('pointerup', go, true);
 });
-// v21
+// v22
