@@ -185,3 +185,14 @@ input[type=range]{accent-color:var(--teal)}
 .lrow .lact{margin-top:8px;display:flex;gap:8px;justify-content:flex-end}
 .lrow .lact .btn{min-height:40px;padding:6px 14px}
 .lrow.open{background:var(--sand);border-radius:10px;padding-inline:8px}
+.tabbar a{font-size:12.5px}
+.tabbar a:not(.on){color:var(--ink2)}
+.plh{font-size:14px;color:var(--ink)}
+.plh b{color:var(--red)}
+@media(prefers-reduced-motion:no-preference){
+.allow b,.facts b{transition:color .3s}
+#toast{transition:opacity .25s,transform .25s}
+.chip,.cbtn,.btn,.go,.mic{transition:background-color .15s,transform .1s}
+.chip:active,.cbtn:active,.btn:active,.go:active{transform:scale(.96)}
+.lrow{transition:background-color .2s}
+}
