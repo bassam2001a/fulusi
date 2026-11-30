@@ -542,14 +542,21 @@ const debtRem = (x) => Math.max(0, x.t - debtPaid(x));
 const TODAY = THIS + '-' + String(now.getDate()).padStart(2, '0');
 let histOpen = null, hEdit = null, hDel = null;
 const payTag = (x) => ((x.w === 'me' ? 'قسط ' : 'استلام ') + x.p).slice(0, 30);
-const payLink = (x, p) => store.e.find((en) => (p.e && en.i === p.e)) || (p.e ? null : store.e.find((en) => en.k === (x.w === 'me' ? 'o' : 'i') && en.n === payTag(x) && en.m === p.m && en.d === p.d && en.a === p.a)) || null;
+const payCand = (x, p) => store.e.filter((en) => en.k === (x.w === 'me' ? 'o' : 'i') && en.n === payTag(x) && en.m === p.m && en.d === p.d && en.a === p.a);
+const payLink = (x, p) => {
+  if (p.e) return store.e.find((en) => en.i === p.e) || null;
+  const c = payCand(x, p); if (c.length !== 1) return null;
+  const same = store.db.reduce((t, y) => t + y.py.filter((q) => payTag(y) === payTag(x) && q.m === p.m && q.d === p.d && q.a === p.a).length, 0);
+  return same === 1 ? c[0] : null;
+};
+const payAmb = (x, p) => !p.e && !payLink(x, p) && payCand(x, p).length > 0;
 const histHtml = (x) => {
   if (histOpen !== x.i) return '';
   const rows = x.py.map((p, k) => ({ p, k })).sort((a, b) => (b.p.m + String(b.p.d).padStart(2, '0')).localeCompare(a.p.m + String(a.p.d).padStart(2, '0')) || b.k - a.k);
   if (!rows.length) return '<div class="card" style="margin-top:8px"><small class="sub">مفيش دفعات متسجلة لسه.</small></div>';
   return `<div style="margin-top:8px">${rows.map(({ p, k }) => { const lk = payLink(x, p), ds = p.d + '/' + p.m.slice(5) + '/' + p.m.slice(0, 4), key = x.i + '_' + k;
     if (hEdit === key) return `<div class="card edit"><b>تعديل دفعة ${ds}</b><label for="hea">المبلغ (جنيه)</label><input id="hea" type="text" inputmode="decimal" value="${p.a}"><label for="hed">التاريخ</label><input id="hed" type="date" value="${p.m}-${String(p.d).padStart(2, '0')}" max="${TODAY}">${lk ? `<small class="sub">الحركة المرتبطة في الحركات هتتعدل معاها.</small>` : ''}<div class="srow2"><button class="btn" data-hsave="${key}" type="button">حفظ</button><button class="btn ghost" data-hno="1" type="button">إلغاء</button></div><p class="msg" id="hmsg"></p></div>`;
-    return `<div class="row"><div><b>${fmt(p.a)}</b><small>${ds}${lk ? ' · مسجلة في الحركات' : ''}</small></div><div class="srow2"><button class="btn ghost" data-hedit="${key}" type="button">تعديل</button><button class="btn ghost" data-hdel="${key}" type="button">${hDel === key ? 'تأكيد التراجع' : 'تراجع'}</button></div></div>`; }).join('')}</div>`;
+    return `<div class="row"><div><b>${fmt(p.a)}</b><small>${ds}${lk ? ' · مسجلة في الحركات' : payAmb(x, p) ? ' · فيه حركة شبهها مش مؤكد إنها ليها، هتفضل زي ما هي' : ''}</small></div><div class="srow2"><button class="btn ghost" data-hedit="${key}" type="button">تعديل</button><button class="btn ghost" data-hdel="${key}" type="button">${hDel === key ? 'تأكيد التراجع' : 'تراجع'}</button></div></div>`; }).join('')}</div>`;
 };
 let dform = { w: 'me' }, payOpen = null, dmsg = '', delDebt = null;
 function debtsView() {
