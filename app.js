@@ -20,7 +20,7 @@ const CATS = [
   { v: 'bills', l: 'فواتير واشتراكات', b: 'need' }, { v: 'study', l: 'تعليم وكورسات', b: 'need' },
   { v: 'fun', l: 'ترفيه', b: 'want' }, { v: 'other', l: 'أخرى', b: 'want' }, { v: 'save', l: 'ادخار', b: 'save' }
 ];
-const EMPTY = () => ({ inc: 0, gn: '', gt: 0, np: 50, sp: 20, e: [], nx: 1, bg: {}, rc: [], gl: [], qk: [], db: [], th: 'auto' });
+const EMPTY = () => ({ inc: 0, gn: '', gt: 0, np: 50, sp: 20, e: [], nx: 1, bg: {}, rc: [], gl: [], qk: [], db: [], gm: [], th: 'auto' });
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -52,8 +52,9 @@ function clean(p) {
   s.qk = (Array.isArray(p.qk) ? p.qk : []).filter((x) => x && okc(x.c) && +x.a > 0).map((x) => ({ i: +x.i || 0, l: String(x.l || '').slice(0, 20), c: x.c, a: +x.a }));
   const idfix = (arr) => { let mx = arr.reduce((m, x) => Math.max(m, x.i), 0); arr.forEach((x) => { if (!x.i) x.i = ++mx; }); };
   s.db = (Array.isArray(p.db) ? p.db : []).filter((x) => x && +x.t > 0 && (x.w === 'me' || x.w === 'them')).map((x) => ({ i: +x.i || 0, w: x.w, p: String(x.p || '').slice(0, 30), t: +x.t, mo: Math.max(0, +x.mo || 0), dd: Math.min(28, Math.max(0, +x.dd || 0)), n: String(x.n || '').slice(0, 40), py: (Array.isArray(x.py) ? x.py : []).filter((y) => y && +y.a > 0).map((y) => ({ m: String(y.m || ''), d: +y.d || 1, a: +y.a })).slice(-300) }));
+  s.gm = (Array.isArray(p.gm) ? p.gm : []).filter((x) => x && +x.a > 0 && +x.m >= 2).map((x) => ({ i: +x.i || 0, n: String(x.n || 'جمعية').slice(0, 24), a: +x.a, m: Math.min(60, Math.max(2, Math.round(+x.m))), t: Math.min(60, Math.max(1, Math.round(+x.t) || 1)), s: String(x.s || '') }));
   s.th = p.th === 'dark' || p.th === 'light' ? p.th : 'auto';
-  idfix(s.rc); idfix(s.gl); idfix(s.qk); idfix(s.db);
+  idfix(s.rc); idfix(s.gl); idfix(s.qk); idfix(s.db); idfix(s.gm);
   s.nx = Math.max(+p.nx || 1, s.e.reduce((m, x) => Math.max(m, x.i), 0) + 1);
   return s;
 }
@@ -203,6 +204,7 @@ const IC = {
   in: '<path d="M12 4v14M6 12l6 6 6-6"/>',
   print: '<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   chev: '<path d="M15 6l-6 6 6 6"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/>'
@@ -306,20 +308,69 @@ function monthPicker() {
 }
 function bindMonth() { document.querySelectorAll('[data-chips=month] .chip').forEach((b) => b.onclick = () => { viewMonth = b.dataset.v; render(); }); }
 
+
+/* ---------- quick text entry ---------- */
+const nrm = (t) => digits(String(t)).replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ًٌٍَُِّْ]/g, '').trim();
+const KW = {
+  food: 'اكل اكلت غدا فطار عشا قهوه شاي مطعم سوبر ماركت بقاله عصير ساندوتش وجبه طلبات شاورما كشري فول طعميه بيتزا حلويات خضار فاكهه لحمه فراخ',
+  move: 'مواصلات تاكسي اوبر مترو ميكروباص بنزين بنزينه ركوب توك كريم اتوبيس باص موتوسيكل سواق اجره',
+  bills: 'فاتوره فواتير كهرباء نت انترنت ايجار غاز مياه ميه موبايل رصيد اشتراك تليفون شحن واي فاي قسط',
+  study: 'كورس تعليم مدرسه جامعه كتب كتاب دروس درس دراسه سنتر مذاكره',
+  fun: 'سينما ترفيه لعب العاب خروجه فسحه نتفليكس كافيه بلايستيشن رحله هدايا هديه',
+};
+const IN_KW = 'استلمت قبضت جالي دخل مرتب مرتبي راتب اتحول كسبت زياده بونص حافز عيديه استلام قبض'.split(' ').map(nrm);
+const SAVE_KW = 'ادخرت حوشت حوّشت ادخار حوش'.split(' ').map(nrm);
+const NW = { عشره: 10, عشرين: 20, تلاتين: 30, ثلاثين: 30, اربعين: 40, خمسين: 50, ستين: 60, سبعين: 70, تمانين: 80, ثمانين: 80, تسعين: 90, ميه: 100, ميت: 100, مايه: 100, ميتين: 200, ميتان: 200, تلتميه: 300, ربعميه: 400, خمسميه: 500, الف: 1000, الفين: 2000 };
+function parseQuick(raw) {
+  const t = nrm(raw); if (!t) return null;
+  const words = t.split(/\s+/); let amt = 0, ai = -1;
+  for (let i = 0; i < words.length; i++) { const m = words[i].match(/^(\d+(?:\.\d+)?)/); if (m) { amt = parseFloat(m[1]); ai = i; break; } }
+  if (ai >= 0) { const nx = words[ai + 1] || ''; if (/^(الف|الاف|k)$/.test(nx) || /^\d+(\.\d+)?k$/.test(words[ai])) { amt *= 1000; words.splice(ai + 1, /^(الف|الاف|k)$/.test(nx) ? 1 : 0); } }
+  else for (let i = 0; i < words.length; i++) { const w = words[i].replace(/^ب/, ''); if (NW[words[i]] || NW[w]) { amt = NW[words[i]] || NW[w]; ai = i; break; } }
+  if (!(amt > 0)) return { err: 'ما لقيتش مبلغ. اكتب مثلاً: صرفت 50 مواصلات' };
+  let kind = 'o', cat = 'other', hit = '';
+  if (words.some((w) => IN_KW.includes(w))) kind = 'i';
+  else if (words.some((w) => SAVE_KW.includes(w))) cat = 'save';
+  else for (const c of Object.keys(KW)) { const ks = KW[c].split(' '); const h = words.find((w) => ks.includes(w.replace(/^(ال|ب|ل)/, '')) || ks.includes(w)); if (h) { cat = c; hit = h; break; } }
+  const skip = new Set(['صرفت', 'دفعت', 'جبت', 'اشتريت', 'على', 'في', 'ب', 'جنيه', 'ج', 'جنيها', 'لل', 'من', 'ال', 'مصروف', 'مبلغ', ...IN_KW, ...SAVE_KW].map(nrm));
+  const note = words.filter((w, i) => i !== ai && !skip.has(w) && !/^\d/.test(w)).join(' ').slice(0, 30);
+  return { kind, cat: kind === 'i' ? 'in' : cat, amt, note: note === nrm(catLabel(cat)) ? '' : note };
+}
+function quickAdd(raw) {
+  const p = parseQuick(raw); const msg = $('#qmsg');
+  if (!p || p.err) { if (msg) msg.textContent = p ? p.err : 'اكتب أو اتكلم الأول.'; return; }
+  if (!access().ok) { toast(BLOCKMSG); return; }
+  const e = { i: store.nx, m: THIS, d: now.getDate(), k: p.kind, c: p.cat, a: p.amt, n: p.note };
+  if (p.kind === 'o' && p.cat === 'save' && store.gl.length) e.g = store.gl[0].i;
+  toast('اتسجل: ' + fmt(p.amt) + ' · ' + (p.kind === 'i' ? 'دخل' : catLabel(p.cat)) + (p.note ? ' · ' + p.note : '') + (p.kind === 'o' ? budgetNote(p.cat) : ''));
+  save({ ...store, e: [...store.e, e], nx: store.nx + 1 });
+}
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function gmInfo(g) {
+  const [sy, sm] = (g.s || THIS).split('-').map(Number), k = Math.min(g.m, Math.max(1, (now.getFullYear() * 12 + now.getMonth() + 1) - (sy * 12 + sm) + 1));
+  const over = ((now.getFullYear() * 12 + now.getMonth() + 1) - (sy * 12 + sm)) >= g.m;
+  const tag = ('جمعية: ' + g.n).slice(0, 30);
+  return { k, over, tag, paid: store.e.some((x) => x.m === THIS && x.n === tag && x.k === 'o'), got: store.e.some((x) => x.n === ('قبض ' + g.n).slice(0, 30) && x.k === 'i'), mine: k === g.t };
+}
 function homeView() {
   const s = stats(THIS);
   const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), left = dim - now.getDate() + 1;
+  const todaySp = s.outs.filter((x) => x.d === now.getDate() && x.c !== 'save').reduce((t, x) => t + x.a, 0), allow = Math.max(0, (s.left + todaySp) / left - todaySp);
+  const gdue = store.gm.map((g) => ({ g, ...gmInfo(g) })).filter((x) => !x.over && !x.paid);
   const need = s.total * store.np / 100, want = s.total * (100 - store.np - store.sp) / 100, sg = s.total * store.sp / 100;
   const r = (n, name, detail, val, good) => `<div class="row"><div><b>${n}. ${name}</b><small>${detail}</small></div><span class="${good ? 'ok' : 'bad'}">${val}</span></div>`;
   const due = store.db.filter((x) => x.mo > 0 && debtRem(x) > 0 && !x.py.some((p) => p.m === THIS)).filter((x) => !x.dd || now.getDate() >= x.dd - 3);
   const recent = [...s.mine].sort((a, b) => b.d - a.d || b.i - a.i).slice(0, 4);
   shell(`${s.total === 0 ? '<div class="warn"><b>ابدأ من هنا</b><br>اكتب دخلك الشهري في «إعدادات»، وبعدها سجّل مصروفك بزر +.</div>' : ''}
+  ${s.total > 0 ? `<div class="allow"><small>تقدر تصرف النهارده</small><b class="${allow > 0 ? '' : 'bad'}">${fmt(allow)}</b><small>صرفت النهارده ${fmt(todaySp)} · باقي ${left} يوم في الشهر</small></div>` : ''}
   <button class="hero" id="heroadd" type="button">${ic('plus')}<span>سجّل مصروف</span></button>
+  <form class="qline" id="qf" autocomplete="off"><input id="qin" type="text" placeholder="أو اكتب: صرفت 50 مواصلات" enterkeyhint="send">${SR ? `<button type="button" class="mic" id="qmic" aria-label="سجّل بصوتك">${ic('mic')}</button>` : ''}<button type="submit" class="go">سجّل</button></form><p class="qhint" id="qmsg">مثال: «صرفت 50 مواصلات» أو «قبضت 2000 مرتب»</p>
   ${store.qk.length ? `<div class="chips qk">${store.qk.map((q) => `<button type="button" class="chip" data-qk="${q.i}">${ic(q.c)}<span>${esc(q.l)} · ${fmt(q.a)}</span></button>`).join('')}</div>` : ''}
   <section><p class="eyebrow">${mname(THIS)}</p><h2>وضعك دلوقتي</h2>
   <div class="facts"><div><span>إجمالي الدخل</span><b>${fmt(s.total)}</b></div><div><span>مصروف</span><b>${fmt(s.spent)}</b></div><div><span>ادخرته</span><b>${fmt(s.sv)}</b></div><div><span>المتبقي</span><b>${fmt(s.left)}</b></div><div><span>تصرف في اليوم (${left} يوم باقي)</span><b>${fmt(Math.max(0, s.left) / left)}</b></div></div>
   ${s.left < 0 ? `<div class="warn"><b>عديت دخلك</b><br>مصروفك وادخارك أكتر من دخل الشهر بـ ${fmt(-s.left)}.</div>` : ''}</section>
   ${(() => { const bad = budgetRows(THIS).filter((x) => x.pct >= 80); return bad.length ? `<div class="warn">${bad.map((x) => `<b>${x.pct >= 100 ? 'عديت' : 'قربت من'} ميزانية ${esc(x.l)}</b>: ${fmt(x.used)} من ${fmt(x.lim)} (${Math.round(x.pct)}٪)`).join('<br>')}</div>` : ''; })()}
+  ${gdue.length ? `<div class="warn">${gdue.map((x) => `<b>قسط جمعية ${esc(x.g.n)}</b> ${fmt(x.g.a)} (الشهر ${x.k} من ${x.g.m})${x.mine ? ' · الشهر ده دورك تقبض ' + fmt(x.g.a * x.g.m) : ''}`).join('<br>')}<br><a href="#setup:gm">افتح الجمعيات</a></div>` : ''}
   ${due.length ? `<div class="warn">${due.map((x) => `<b>قسط ${x.w === 'me' ? 'عليك' : 'ليك'}: ${esc(x.p)}</b> ${fmt(x.mo)}${x.dd ? ' يوم ' + x.dd : ''}`).join('<br>')}<br><a href="#debts">افتح الديون</a></div>` : ''}
   ${recent.length ? `<section><p class="eyebrow">آخر حركاتك</p><h2>الأخيرة</h2>${recent.map((x) => `<div class="row"><div class="ri"><span class="ico">${ic(x.k === 'i' ? 'in' : x.c)}</span><div><b>${esc(catLabel(x.c))}${x.n ? ' · ' + esc(x.n) : ''}</b><small>يوم ${x.d}</small></div></div><b class="${x.k === 'i' ? 'ok' : ''}">${x.k === 'i' ? '+' : '-'}${fmt(x.a)}</b></div>`).join('')}</section>` : ''}
   ${budgetRows(THIS).length ? `<section><p class="eyebrow">ميزانية الشهر</p><h2>كل بند</h2><div class="card">${budgetRows(THIS).map((x) => `<div class="hb"><div class="t"><span>${esc(x.l)}</span><b>${fmt(x.used)} / ${fmt(x.lim)}</b></div><div class="b"><i style="width:${Math.min(100, Math.max(2, x.pct))}%;background:${x.pct >= 100 ? '#d33a45' : x.pct >= 80 ? '#e0a030' : '#73a89a'}"></i></div></div>`).join('')}</div></section>` : ''}
@@ -330,6 +381,8 @@ function homeView() {
   ${r(3, `ادخار (${store.sp}٪)`, `الهدف ${fmt(sg)}، ادخرت ${fmt(s.bucket('save'))}`, fmt(s.bucket('save')), s.bucket('save') >= sg)}
   <p class="sub" style="font-size:13px">الرقم على الشمال هو المتبقي من الحد. غيّر النسب من «إعدادات».</p></section>` : ''}`);
   $('#heroadd').onclick = openSheet;
+  $('#qf').onsubmit = (ev) => { ev.preventDefault(); quickAdd($('#qin').value); };
+  const mb = $('#qmic'); if (mb) mb.onclick = () => { try { const r = new SR(); r.lang = 'ar-EG'; r.interimResults = false; r.maxAlternatives = 1; mb.classList.add('rec'); r.onresult = (ev) => { $('#qin').value = ev.results[0][0].transcript; $('#qmsg').textContent = 'سمعت: «' + ev.results[0][0].transcript + '». اضغط سجّل.'; }; r.onerror = () => { $('#qmsg').textContent = 'الميكروفون مش شغال هنا. اكتب بإيدك.'; }; r.onend = () => mb.classList.remove('rec'); r.start(); } catch (e) { $('#qmsg').textContent = 'الميكروفون مش متاح على الجهاز ده.'; } };
   document.querySelectorAll('[data-qk]').forEach((b) => b.onclick = () => { const q = store.qk.find((x) => x.i === +b.dataset.qk); if (!q) return; const e = { i: store.nx, m: THIS, d: now.getDate(), k: 'o', c: q.c, a: q.a, n: q.l.slice(0, 30) }; toast('اتسجل ' + q.l + ' ✓' + budgetNote(q.c)); save({ ...store, e: [...store.e, e], nx: store.nx + 1 }); });
 }
 
@@ -449,6 +502,7 @@ function settingsView() {
     ['bg', 'chart', 'ميزانية البنود', Object.keys(store.bg || {}).length ? Object.keys(store.bg).length + ' بند له حد' : 'مفيش حدود'],
     ['rc', 'list', 'المصاريف الثابتة', gz(store.rc.length)],
     ['gl', 'save', 'أهداف الادخار', gz(store.gl.length)],
+    ['gm', 'wallet', 'الجمعيات', gz(store.gm.length)],
     ['qk', 'plus', 'الأزرار السريعة', gz(store.qk.length)]
   ].map(([k, i, t, d]) => `<a class="mi" href="#setup:${k}"><span class="ico">${ic(i)}</span><div><b>${t}</b><small>${esc(d)}</small></div>${ic('chev')}</a>`).join('')}</section>`;
   const backBar = part === 'main' ? '' : `<a class="backl" href="${part === 'menu' ? '#home' : '#setup'}">${ic('chev')}<span>${part === 'menu' ? 'الرئيسية' : 'الضبط السريع'}</span></a>`;
@@ -477,6 +531,15 @@ function settingsView() {
   <label for="gn">اسم هدف جديد (لابتوب، كورس...)</label><input id="gn" type="text" maxlength="40">
   <label for="gt">المبلغ المطلوب (جنيه)</label><input id="gt" type="text" inputmode="decimal">
   <button class="btn sec" id="savegoal" type="button">إضافة هدف</button></section>
+  <section class="ps p-gm"><p class="eyebrow">فلوس بتتلم كل شهر</p><h2>الجمعيات</h2>
+  ${store.gm.map((g) => { const f = gmInfo(g); return `<div class="card debt"><div class="t2"><b>${esc(g.n)}</b><span class="ok">تقبض ${fmt(g.a * g.m)}</span></div><small class="sub">قسط ${fmt(g.a)} شهرياً · ${g.m} أشهر · دورك الشهر ${g.t} · بدأت ${mname(g.s || THIS)}</small>
+  <div class="hb"><div class="b"><i style="width:${Math.max(2, f.k / g.m * 100)}%"></i></div><div class="t"><span>${f.over ? 'خلصت' : 'الشهر ' + f.k + ' من ' + g.m}</span><span>${f.mine && !f.got ? 'دورك دلوقتي' : f.got ? 'قبضت ✓' : ''}</span></div></div>
+  <div class="srow2">${f.over ? '' : `<button class="btn sec" data-gmpay="${g.i}" type="button" ${f.paid ? 'disabled' : ''}>${f.paid ? 'قسط الشهر اتسجل ✓' : 'سجّل قسط الشهر'}</button>`}${f.mine && !f.got ? `<button class="btn" data-gmrecv="${g.i}" type="button">استلمت ${fmt(g.a * g.m)}</button>` : ''}<button class="btn ghost" data-gmdel="${g.i}" type="button">حذف</button></div></div>`; }).join('')}
+  <label for="gmn">اسم الجمعية</label><input id="gmn" type="text" maxlength="24">
+  <label for="gma">القسط الشهري (جنيه)</label><input id="gma" type="text" inputmode="decimal">
+  <label for="gmm">عدد الأشهر (عدد الأعضاء)</label><input id="gmm" type="text" inputmode="numeric">
+  <label for="gmt">دورك في الشهر رقم كام</label><input id="gmt" type="text" inputmode="numeric">
+  <button class="btn sec" id="addgm" type="button">إضافة جمعية</button></section>
   <section class="ps p-qk"><p class="eyebrow">الأزرار السريعة</p><h2>تسجيل بضغطة</h2>
   ${store.qk.length ? store.qk.map((q) => `<div class="row"><div><b>${esc(q.l)} · ${fmt(q.a)}</b><small>${catLabel(q.c)}</small></div><button class="btn ghost" data-qkdel="${q.i}" type="button">حذف</button></div>`).join('') : '<p class="sub" style="font-size:13px">من الرئيسية اكتب مبلغ واسم واضغط «احفظه كزر سريع».</p>'}</section>
   <div class="ps m">${pushSection()}</div>
@@ -496,6 +559,10 @@ function settingsView() {
   $('#sp').oninput = () => { if (+$('#np').value + +$('#sp').value > 100) $('#np').value = 100 - $('#sp').value; upd(); $('#wantv').textContent = 'الرغبات هي الباقي: ' + (100 - $('#np').value - $('#sp').value) + '٪.'; };
   $('#np').onchange = $('#sp').onchange = () => save({ ...store, np: +$('#np').value, sp: +$('#sp').value });
   $('#saveinc').onclick = () => { const v = num($('#inc').value); if (v) { setMsg = 'اتحفظ الدخل ✓'; save({ ...store, inc: v }); } else $('#smsg').textContent = 'اكتب رقم صحيح.'; };
+  $('#addgm').onclick = () => { const a = num($('#gma').value), m = parseInt(digits($('#gmm').value), 10), t = parseInt(digits($('#gmt').value), 10), n = $('#gmn').value.trim() || 'جمعية'; if (!a || !(m >= 2 && m <= 60) || !(t >= 1 && t <= m)) { $('#smsg').textContent = 'اكتب القسط وعدد الأشهر (2 أو أكتر) ودورك من 1 لحد عدد الأشهر.'; return; } setMsg = 'اتضافت الجمعية ✓'; save({ ...store, gm: [...store.gm, { i: nid(store.gm), n: n.slice(0, 24), a, m, t, s: THIS }] }); };
+  document.querySelectorAll('[data-gmdel]').forEach((b) => b.onclick = () => { if (!confirm('تحذف الجمعية دي؟ اللي اتسجل منها مش هيتمسح.')) return; save({ ...store, gm: store.gm.filter((g) => g.i !== +b.dataset.gmdel) }); });
+  document.querySelectorAll('[data-gmpay]').forEach((b) => b.onclick = () => { const g = store.gm.find((x) => x.i === +b.dataset.gmpay); if (!g) return; const e = { i: store.nx, m: THIS, d: now.getDate(), k: 'o', c: 'other', a: g.a, n: gmInfo(g).tag }; toast('اتسجل قسط الجمعية ✓'); save({ ...store, e: [...store.e, e], nx: store.nx + 1 }); });
+  document.querySelectorAll('[data-gmrecv]').forEach((b) => b.onclick = () => { const g = store.gm.find((x) => x.i === +b.dataset.gmrecv); if (!g) return; const e = { i: store.nx, m: THIS, d: now.getDate(), k: 'i', c: 'in', a: g.a * g.m, n: ('قبض ' + g.n).slice(0, 30) }; toast('اتسجل قبض الجمعية ✓'); save({ ...store, e: [...store.e, e], nx: store.nx + 1 }); });
   $('#savegoal').onclick = () => { const t = num($('#gt').value), n = $('#gn').value.trim(); if (n && t) { setMsg = 'اتضاف الهدف ✓'; save({ ...store, gl: [...store.gl, { i: nid(store.gl), n: n.slice(0, 40), t }] }); } else $('#smsg').textContent = 'اكتب اسم الهدف ومبلغه.'; };
   document.querySelectorAll('[data-gdel]').forEach((b) => b.onclick = () => { if (!confirm('تحذف الهدف ده؟ الادخار المسجل مش هيتمسح.')) return; save({ ...store, gl: store.gl.filter((g) => g.i !== +b.dataset.gdel) }); });
   document.querySelectorAll('[data-qkdel]').forEach((b) => b.onclick = () => save({ ...store, qk: store.qk.filter((q) => q.i !== +b.dataset.qkdel) }));
