@@ -142,16 +142,16 @@ function zakatCalc() {
   let eq = 0, val = 0; GK.forEach((k) => { const w = num(g[k] || ''); eq += w * k / 24; val += w * goldP.p[k].b; });
   if (!eq) return '<p class="sub" style="font-size:13px">اكتب وزن دهبك بالجرام (اللي تعرفه بس) وهتشوف قيمته والزكاة.</p>';
   const ok = eq >= 85;
-  return `<div class="card"><div class="t2"><b>قيمة دهبك لو بعته</b><span>${gFmt(val)}</span></div><small class="sub">يعادل ${eq.toFixed(1)} جرام عيار 24 · النصاب 85 جرام عيار 24</small>
+  return `<div class="card"><div class="t2" style="gap:12px"><b>قيمة دهبك لو بعته</b><span>${gFmt(val)}</span></div><small class="sub">يعادل ${eq.toFixed(1)} جرام عيار 24 · النصاب 85 جرام عيار 24</small>
   <p style="margin:10px 0 0">${ok ? `<b>عليك زكاة ${gFmt(val * 0.025)}</b> (٢٫٥٪) لو الدهب معاك سنة هجرية كاملة` : `<b>مفيش زكاة</b>، دهبك أقل من النصاب (ناقص ${(85 - eq).toFixed(1)} جرام)`}</p></div>`;
 }
 function goldHtml() {
   const rows = goldP ? GK.map((k) => `<div class="row"><div><b>عيار ${k}</b><small>بيشتروه منك ${gFmt(goldP.p[k].b)} · بتشتريه ${gFmt(goldP.p[k].s)}</small></div><b>${gFmt(goldP.p[k].s)}</b></div>`).join('') : '<p class="sub">بيحمّل الأسعار...</p>';
   const ag = goldP ? Math.max(0, Math.round((Date.now() - goldP.t) / 60000)) : 0;
-  const note = goldErr ? (goldP ? 'مقدرتش أحدّث (النت أو المصدر)، دي آخر أسعار اتحملت من ' + ag + ' دقيقة.' : 'مقدرتش أحمّل الأسعار دلوقتي. جرّب تاني بعدين.') : goldBusy ? 'بيحدّث...' : goldP ? 'اتحدّثت من ' + ag + ' دقيقة' : '';
+  const note = goldErr ? (goldP ? 'مقدرتش أحدّث (النت أو المصدر)، دي آخر أسعار اتحملت من ' + ag + ' دقيقة.' : 'مقدرتش أحمّل الأسعار دلوقتي. جرّب تاني بعدين.') : goldBusy ? 'بيحدّث...' : goldP ? (ag < 1 ? 'اتحدّثت دلوقتي' : 'اتحدّثت من ' + ag + ' دقيقة') : '';
   const g = goldGrams();
   return `<section class="ps p-gd"><p class="eyebrow">سعر الجرام النهارده</p><h2>الدهب</h2>${rows}
-  <p class="sub" style="font-size:13px">${note} · متوسط ${goldP ? goldP.p[24].n : 4} تجار في مصر، والسعر بدون مصنعية.</p>
+  <p class="sub" style="font-size:13px">${note ? note + ' · ' : ''}متوسط ${goldP ? goldP.p[24].n : 4} تجار في مصر، والسعر بدون مصنعية.</p>
   <button class="btn sec" id="gdref" type="button">تحديث الأسعار</button>
   <p class="sub" style="font-size:12px">الأسعار من <a href="https://getdaleelak.com" target="_blank" rel="noopener">Daleelak (getdaleelak.com)</a> وبتتحدث لوحدها. استرشادي، والفرق عن محل الصاغة ممكن يبان.</p></section>
   <section class="ps p-gd"><p class="eyebrow">حاسبة الزكاة</p><h2>الزكاة على دهبك</h2>
