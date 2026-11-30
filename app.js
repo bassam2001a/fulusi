@@ -192,12 +192,15 @@ function goldHtml() {
 
 
 // MIC-START
-let recog = null, recEnd = 0;
+let recog = null, recEnd = 0, recTO = 0, recWD = 0;
+function micKill() { clearTimeout(recTO); clearTimeout(recWD); const r = recog; if (r) { try { r.abort(); } catch (e) {} recog = null; recEnd = Date.now(); micRec(false); } }
+document.addEventListener('visibilitychange', () => { if (document.hidden) micKill(); });
+addEventListener('pagehide', micKill); addEventListener('blur', micKill);
 function micSay(t) { const el = $('#qmsg'); if (el) el.textContent = t; }
 function micRec(on) { const b = $('#qmic'); if (b) b.classList.toggle('rec', on); }
 const MICHINT = ' تقدر تضغط على خانة الكتابة وتستخدم ميكروفون كيبورد موبايلك.';
 function micToggle() {
-  if (recog) { try { recog.stop(); } catch (e) {} return; }
+  if (recog) { try { recog.stop(); } catch (e) {} clearTimeout(recWD); recWD = setTimeout(micKill, 1500); micSay('بوقف...'); return; }
   const wait = Math.max(0, 450 - (Date.now() - recEnd));
   micRec(true); micSay('ثواني...');
   setTimeout(() => micGo(['ar-EG', 'ar-SA'], 0), wait);
@@ -205,12 +208,12 @@ function micToggle() {
 function micGo(langs, tries) {
   let got = '', err = '', r;
   try { r = new SR(); } catch (e) { micRec(false); micSay('الميكروفون مش متاح على الجهاز ده.' + MICHINT); return; }
-  recog = r; r.lang = langs[0]; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+  recog = r; clearTimeout(recTO); recTO = setTimeout(() => { try { r.stop(); } catch (e) {} clearTimeout(recWD); recWD = setTimeout(micKill, 1500); }, 15000); r.lang = langs[0]; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
   micRec(true); micSay('بسمعك... اتكلم دلوقتي (اضغط تاني للإيقاف)');
   r.onresult = (ev) => { let t = ''; for (let k = 0; k < ev.results.length; k++) t += ev.results[k][0].transcript + ' '; got = t.trim(); const q = $('#qin'); if (q && got) q.value = got; micSay(got ? 'سمعت: «' + got + '». اضغط سجّل.' : 'بسمعك...'); };
   r.onerror = (ev) => { err = (ev && ev.error) || 'x'; };
   r.onend = () => {
-    recog = null; recEnd = Date.now(); micRec(false);
+    if (recog === r) recog = null; clearTimeout(recTO); clearTimeout(recWD); recEnd = Date.now(); micRec(false);
     if (got) return;
     if (err === 'not-allowed' || err === 'service-not-allowed') return micSay('المتصفح مش مدّي الميكروفون إذن. فعّله من إعدادات الموقع.' + MICHINT);
     if ((err === 'language-not-supported' || err === '') && langs.length > 1) { micRec(true); return setTimeout(() => micGo(langs.slice(1), tries), 450); }
