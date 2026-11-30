@@ -537,15 +537,16 @@ function homeView() {
 
 const debtPaid = (x) => x.py.reduce((t, p) => t + p.a, 0);
 const debtRem = (x) => Math.max(0, x.t - debtPaid(x));
+const TODAY = THIS + '-' + String(now.getDate()).padStart(2, '0');
 let dform = { w: 'me' }, payOpen = null, dmsg = '', delDebt = null;
 function debtsView() {
   const me = store.db.filter((x) => x.w === 'me'), th = store.db.filter((x) => x.w === 'them');
   const sum = (a) => a.reduce((t, x) => t + debtRem(x), 0);
   const card = (x) => { const pd = debtPaid(x), rem = debtRem(x), p = Math.min(100, pd / x.t * 100), done = rem === 0;
     return `<div class="card debt"><div class="t2"><b>${esc(x.p)}</b><span class="${x.w === 'me' ? 'bad' : 'ok'}">${done ? 'تم السداد ✓' : 'باقي ' + fmt(rem)}</span></div>
-    <small class="sub">${x.w === 'me' ? 'عليك' : 'ليك'} · الإجمالي ${fmt(x.t)}${x.mo ? ' · قسط ' + fmt(x.mo) + (x.dd ? ' يوم ' + x.dd : '') : ''}${x.n ? ' · ' + esc(x.n) : ''}</small>${(() => { const pl = dplan(x.sd, x.ed); return pl ? `<small class="sub" style="display:block">من ${dlab(x.sd)} لحد ${dlab(x.ed)} · ${pl.n} شهر${pl.el > 0 ? ` · عدّى ${pl.el} وفاضل ${pl.left}` : ` · لسه ما بدأش`}${pl.el > 0 && !done ? ` · باقي ${fmt(rem)} من النهارده` : ''}</small>` : ''; })()}
+    <small class="sub">${x.w === 'me' ? 'عليك' : 'ليك'} · الإجمالي ${fmt(x.t)}${x.mo ? ' · قسط ' + fmt(x.mo) + (x.dd ? ' يوم ' + x.dd : '') : ''}${x.n ? ' · ' + esc(x.n) : ''}</small>${x.py.length ? `<small class="sub" style="display:block">آخر ${x.w === 'me' ? 'دفعة' : 'استلام'}: ${x.py[x.py.length - 1].d}/${x.py[x.py.length - 1].m.slice(5)}/${x.py[x.py.length - 1].m.slice(0, 4)} · ${x.py.length} ${x.py.length > 2 ? 'دفعات' : 'دفعة'}</small>` : ''}${(() => { const pl = dplan(x.sd, x.ed); return pl ? `<small class="sub" style="display:block">من ${dlab(x.sd)} لحد ${dlab(x.ed)} · ${pl.n} شهر${pl.el > 0 ? ` · عدّى ${pl.el} وفاضل ${pl.left}` : ` · لسه ما بدأش`}${pl.el > 0 && !done ? ` · باقي ${fmt(rem)} من النهارده` : ''}</small>` : ''; })()}
     <div class="hb"><div class="b"><i style="width:${Math.max(2, p)}%;background:${x.w === 'me' ? '#d33a45' : '#73a89a'}"></i></div><div class="t"><span>${x.w === 'me' ? 'اتدفع' : 'اتسدد'} ${fmt(pd)}</span><span>${Math.round(p)}٪</span></div></div>
-    ${payOpen === x.i ? `<label for="pa">${x.w === 'me' ? 'المبلغ اللي دفعته' : 'المبلغ اللي استلمته'}</label><input id="pa" type="text" inputmode="decimal" value="${x.mo ? Math.min(x.mo, rem) : rem}"><div class="chips" style="margin-top:8px"><button type="button" class="chip on" id="plog">${x.w === 'me' ? 'يتسجل كمصروف' : 'يتسجل كدخل'}</button></div><button class="btn" id="pgo" type="button">تأكيد</button> <button class="btn ghost" id="pno" type="button">إلغاء</button>` : `<div class="srow2">${done ? '' : `<button class="btn sec" data-pay="${x.i}" type="button">${x.w === 'me' ? 'سجّل دفعة' : 'سجّل استلام'}</button>`}<button class="btn ghost" data-ddel="${x.i}" type="button">${delDebt === x.i ? 'تأكيد الحذف' : 'حذف'}</button></div>`}</div>`; };
+    ${payOpen === x.i ? `<label for="pa">${x.w === 'me' ? 'المبلغ اللي دفعته' : 'المبلغ اللي استلمته'}</label><input id="pa" type="text" inputmode="decimal" value="${x.mo ? Math.min(x.mo, rem) : rem}"><label for="pdt">${x.w === 'me' ? 'تاريخ الدفع' : 'تاريخ الاستلام'}</label><input id="pdt" type="date" value="${TODAY}" max="${TODAY}"><div class="chips" style="margin-top:8px"><button type="button" class="chip on" id="plog">${x.w === 'me' ? 'يتسجل كمصروف' : 'يتسجل كدخل'}</button></div><button class="btn" id="pgo" type="button">تأكيد</button> <button class="btn ghost" id="pno" type="button">إلغاء</button>` : `<div class="srow2">${done ? '' : `<button class="btn sec" data-pay="${x.i}" type="button">${x.w === 'me' ? 'سجّل دفعة' : 'سجّل استلام'}</button>`}<button class="btn ghost" data-ddel="${x.i}" type="button">${delDebt === x.i ? 'تأكيد الحذف' : 'حذف'}</button></div>`}</div>`; };
   shell(`<section><p class="eyebrow">اللي عليك واللي ليك</p><h2>الديون والأقساط</h2>
   <div class="facts"><div><span>باقي عليك</span><b class="bad">${fmt(sum(me))}</b></div><div><span>باقي ليك</span><b class="ok">${fmt(sum(th))}</b></div></div></section>
   ${store.db.length ? `<section>${store.db.map(card).join('')}</section>` : '<div class="warn"><b>مفيش ديون مسجلة</b><br>ضيف دين أو قسط من تحت.</div>'}
@@ -569,9 +570,11 @@ function debtsView() {
   const go = $('#pgo'); if (go) go.onclick = () => {
     const a = num($('#pa').value); if (!a) return; const x = store.db.find((y) => y.i === payOpen); if (!x) return;
     const amt = Math.min(a, debtRem(x)) || a, logIt = lg.classList.contains('on');
-    const db = store.db.map((y) => y.i === x.i ? { ...y, py: [...y.py, { m: THIS, d: now.getDate(), a: amt }] } : y);
+    let pd = $('#pdt').value; if (!dparse(pd)) pd = TODAY; if (pd > TODAY) pd = TODAY;
+    const pm = pd.slice(0, 7), pdy = parseInt(pd.slice(8), 10);
+    const db = store.db.map((y) => y.i === x.i ? { ...y, py: [...y.py, { m: pm, d: pdy, a: amt }] } : y);
     let e = store.e, nx = store.nx;
-    if (logIt) { e = [...e, { i: nx, m: THIS, d: now.getDate(), k: x.w === 'me' ? 'o' : 'i', c: x.w === 'me' ? 'other' : 'in', a: amt, n: ((x.w === 'me' ? 'قسط ' : 'استلام ') + x.p).slice(0, 30) }]; nx++; }
+    if (logIt) { e = [...e, { i: nx, m: pm, d: pdy, k: x.w === 'me' ? 'o' : 'i', c: x.w === 'me' ? 'other' : 'in', a: amt, n: ((x.w === 'me' ? 'قسط ' : 'استلام ') + x.p).slice(0, 30) }]; nx++; }
     payOpen = null; toast('اتسجلت الدفعة ✓'); save({ ...store, db, e, nx });
   };
   const dprev = () => { const pl = dplan($('#dsd').value, $('#ded').value), t = num($('#dt').value), el = $('#dprev'); if (!$('#dsd').value || !$('#ded').value) { el.textContent = ''; return; } if (!pl) { el.textContent = 'تاريخ النهاية لازم يكون بعد البداية.'; return; } const mo = num($('#dm').value) || (t ? Math.ceil(t / pl.n) : 0); el.textContent = 'المدة ' + pl.n + ' شهر' + (mo ? ' · القسط ' + fmt(mo) : '') + (pl.el > 0 ? ' · عدّى ' + pl.el + ' وفاضل ' + pl.left + (mo ? ' · الباقي ' + fmt(Math.max(0, t - mo * pl.el)) : '') : ' · لسه ما بدأش'); };
