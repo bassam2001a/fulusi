@@ -1,6 +1,6 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, doc, onSnapshot, setDoc, getDoc, getDocs, collection, updateDoc, serverTimestamp, arrayUnion, arrayRemove } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, doc, onSnapshot, setDoc, getDoc, getDocs, collection, updateDoc, deleteField, serverTimestamp, arrayUnion, arrayRemove } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyApIW9dDX5_Udn39E0OvF5CCzUicT4dUtI',
@@ -38,12 +38,18 @@ let loaded = false, syncState = '', unsub = null, flash = '', authMode = 'in', a
 
 const lsKey = (uid) => 'fulusi.v1.' + uid;
 const awKey = (uid) => 'fulusi.aw.' + uid;
-const rootRaw = () => ({ ...mainStore, wn: wl.n, ws: wl.x.map((w) => ({ id: w.id, n: w.n, d: w.d })) });
+let wlegacy = false;
+const wxMap = () => { const o = {}; wl.x.forEach((w) => { o[w.id] = { n: w.n, d: w.d, o: w.o }; }); return o; };
+const rootRaw = () => ({ ...mainStore, wn: wl.n, wx: wxMap() });
 function cacheLocal() { try { if (user) localStorage.setItem(lsKey(user.uid), JSON.stringify(rootRaw())); } catch (e) {} }
 function loadRoot(raw) {
   mainStore = clean(raw);
   wl.n = String(raw.wn || 'محفظتي').slice(0, 20);
-  wl.x = (Array.isArray(raw.ws) ? raw.ws : []).filter((w) => w && w.id && w.d).slice(0, 4).map((w) => ({ id: String(w.id), n: String(w.n || 'محفظة').slice(0, 20), d: clean(w.d) }));
+  const m = {};
+  if (Array.isArray(raw.ws)) raw.ws.forEach((w, k) => { if (w && w.id && w.d) m[String(w.id)] = { n: w.n, d: w.d, o: +w.o || k + 1 }; });
+  wlegacy = Array.isArray(raw.ws) && raw.ws.length > 0;
+  if (raw.wx && typeof raw.wx === 'object') for (const id of Object.keys(raw.wx)) { const w = raw.wx[id]; if (w && w.d) m[id] = { n: w.n, d: w.d, o: +w.o || 0 }; }
+  wl.x = Object.keys(m).map((id) => ({ id, n: String(m[id].n || 'محفظة').slice(0, 20), d: clean(m[id].d), o: m[id].o })).sort((a, b) => a.o - b.o || (a.id < b.id ? -1 : 1)).slice(0, 4);
   let a = 'main'; try { a = localStorage.getItem(awKey(user.uid)) || 'main'; } catch (e) {}
   aw = a === 'main' || wl.x.some((w) => w.id === a) ? a : 'main';
   store = aw === 'main' ? mainStore : wl.x.find((w) => w.id === aw).d;
@@ -143,30 +149,42 @@ async function loadGold(force) {
     const r = await fetch('https://getdaleelak.com/api/v1/feed.json?category=metals', { cache: 'no-cache' });
     if (!r.ok) throw 0; const j = await r.json(); const p = {};
     GK.forEach((k) => { const a = (j.assets || []).find((x) => x.id === 'GOLD' + k + 'K-EGP'); if (!a || !a.sellers || !a.sellers.length) throw 0; p[k] = { b: med(a.sellers.map((x) => +x.buy)), s: med(a.sellers.map((x) => +x.sell)), n: a.sellers.length }; if (!(p[k].b > 0 && p[k].s > 0)) throw 0; });
-    goldP = { t: Date.now(), at: j.generatedAt || '', p }; localStorage.setItem('fulusi_gold', JSON.stringify(goldP));
+    const a21 = (j.assets || []).find((x) => x.id === 'GOLD21K-EGP'); goldP = { t: Date.now(), at: (a21 && a21.observedAt) || j.generatedAt || '', p }; localStorage.setItem('fulusi_gold', JSON.stringify(goldP));
   } catch (e) { goldErr = true; }
-  goldBusy = false; if (tab === 'setup:gd' || tab === 'gold') render();
+  goldBusy = false; if (tab === 'setup:gd') { if ($('#gprices')) paintGold(); else render(); }
 }
 const gFmt = (n) => Math.round(n).toLocaleString('en-US') + ' ج';
 function goldGrams() { try { return JSON.parse(localStorage.getItem('fulusi_gg') || '{}'); } catch (e) { return {}; } }
+function paintGold() { const a = $('#gprices'); if (a) a.innerHTML = goldPricesHtml(); const z = $('#zres'); if (z) z.innerHTML = zakatCalc(); }
+let goldTimer = null;
+function goldTick() { if (tab !== 'setup:gd') { clearInterval(goldTimer); goldTimer = null; return; } loadGold(true); }
+const cairoT = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('ar-EG', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' }); };
 function zakatCalc() {
-  const g = goldGrams(); if (!goldP) return '<p class="sub">استنى الأسعار تتحمل.</p>';
-  let eq = 0, val = 0; GK.forEach((k) => { const w = num(g[k] || ''); eq += w * k / 24; val += w * goldP.p[k].b; });
-  if (!eq) return '<p class="sub" style="font-size:13px">اكتب وزن دهبك بالجرام (اللي تعرفه بس) وهتشوف قيمته والزكاة.</p>';
+  const g = goldGrams(), kind = localStorage.getItem('fulusi_gk') || 'save'; if (!goldP) return '<p class="sub">استنى الأسعار تتحمل.</p>';
+  let eq = 0, val = 0; GK.forEach((k) => { const w = num(g[k] || ''); eq += w * k / 21; val += w * goldP.p[k].b; });
+  if (!eq) return '<p class="sub" style="font-size:13px">اكتب وزن دهبك بالجرام (اللي تعرفه بس) وهتشوف قيمته وتقدير الزكاة.</p>';
   const ok = eq >= 85;
-  return `<div class="card"><div><b>قيمة دهبك لو بعته:</b> ${gFmt(val)}</div><small class="sub">يعادل ${eq.toFixed(1)} جرام عيار 24 · النصاب 85 جرام عيار 24</small>
-  <p style="margin:10px 0 0">${ok ? `<b>عليك زكاة ${gFmt(val * 0.025)}</b> (٢٫٥٪) لو الدهب معاك سنة هجرية كاملة` : `<b>مفيش زكاة</b>، دهبك أقل من النصاب (ناقص ${(85 - eq).toFixed(1)} جرام)`}</p></div>`;
+  const res = kind === 'wear' ? 'دهب للبس والزينة: على المختار للفتوى عند دار الإفتاء <b>مفيش زكاة</b> فيه حتى لو وصل النصاب. لو نيتك ادخار أو تجارة غيّر الاختيار فوق.'
+    : ok ? `تقدير: لو الدهب ادخار أو تجارة وعدّى عليه <b>سنة هجرية كاملة</b> وهو فوق النصاب، الزكاة حوالي <b>${gFmt(val * 0.025)}</b> (٢٫٥٪ من قيمته بسعر النهارده).`
+    : `تقدير: دهبك أقل من النصاب بحوالي ${(85 - eq).toFixed(1)} جرام عيار 21، فمفيش زكاة بالحساب ده.`;
+  return `<div class="card"><div><b>قيمة دهبك لو بعته (تقريبي):</b> ${gFmt(val)}</div><small class="sub">يعادل ${eq.toFixed(1)} جرام عيار 21 · النصاب عند دار الإفتاء 85 جرام عيار 21${eq >= 85 ? ' (وصلت له)' : ''}</small>
+  <p style="margin:10px 0 0">${res}</p></div>
+  <p class="sub" style="font-size:12px">ده تقدير حسابي مش فتوى لحالتك. الشرط: نصاب 85 جرام عيار 21 + مرور سنة هجرية كاملة، والنية (ادخار/تجارة أو زينة) هي اللي بتفرّق. المصدر: <a href="https://www.dar-alifta.org/ar/fatwa/details/20631" target="_blank" rel="noopener">فتوى دار الإفتاء المصرية رقم 20631 (أبريل 2024)</a>. الأفضل تسأل دار الإفتاء أو عالم موثوق لو الحالة مش واضحة.</p>`;
 }
-function goldHtml() {
+function goldPricesHtml() {
   const rows = goldP ? GK.map((k) => `<div class="row"><div><b>عيار ${k}</b><small>بيشتروه منك ${gFmt(goldP.p[k].b)} · بتشتريه ${gFmt(goldP.p[k].s)}</small></div><b>${gFmt(goldP.p[k].s)}</b></div>`).join('') : '<p class="sub">بيحمّل الأسعار...</p>';
   const ag = goldP ? Math.max(0, Math.round((Date.now() - goldP.t) / 60000)) : 0;
-  const note = goldErr ? (goldP ? 'مقدرتش أحدّث (النت أو المصدر)، دي آخر أسعار اتحملت من ' + ag + ' دقيقة.' : 'مقدرتش أحمّل الأسعار دلوقتي. جرّب تاني بعدين.') : goldBusy ? 'بيحدّث...' : goldP ? (ag < 1 ? 'اتحدّثت دلوقتي' : 'اتحدّثت من ' + ag + ' دقيقة') : '';
-  const g = goldGrams();
-  return `<section class="ps p-gd"><p class="eyebrow">سعر الجرام النهارده</p><h2>الدهب</h2>${rows}
-  <p class="sub" style="font-size:13px">${note ? note + ' · ' : ''}متوسط ${goldP ? goldP.p[24].n : 4} تجار في مصر، والسعر بدون مصنعية.</p>
+  const src = goldP && goldP.at ? 'وقت بيانات المصدر: ' + cairoT(goldP.at) + ' · ' : '';
+  const note = goldErr ? (goldP ? 'مقدرتش أحدّث (النت أو المصدر). ' + src + 'آخر فحص نجح من ' + ag + ' دقيقة.' : 'مقدرتش أحمّل الأسعار دلوقتي. جرّب تاني بعدين.') : goldBusy ? 'بيحدّث...' : goldP ? src + 'آخر فحص من التطبيق ' + (ag < 1 ? 'دلوقتي' : 'من ' + ag + ' دقيقة') + ' (بيفحص كل 5 دقايق وانت فاتح الصفحة دي)' : '';
+  return `${rows}<p class="sub" style="font-size:13px">${note}${note ? ' · ' : ''}متوسط ${goldP ? goldP.p[24].n : 4} تجار في مصر، والسعر بدون مصنعية.</p>`;
+}
+function goldHtml() {
+  const g = goldGrams(), kind = localStorage.getItem('fulusi_gk') || 'save';
+  return `<section class="ps p-gd"><p class="eyebrow">سعر الجرام النهارده</p><h2>الدهب</h2><div id="gprices">${goldPricesHtml()}</div>
   <button class="btn sec" id="gdref" type="button">تحديث الأسعار</button>
-  <p class="sub" style="font-size:12px">الأسعار من <a href="https://getdaleelak.com" target="_blank" rel="noopener">Daleelak (getdaleelak.com)</a> وبتتحدث لوحدها. استرشادي، والفرق عن محل الصاغة ممكن يبان.</p></section>
-  <section class="ps p-gd"><p class="eyebrow">حاسبة الزكاة</p><h2>الزكاة على دهبك</h2>
+  <p class="sub" style="font-size:12px">الأسعار من <a href="https://getdaleelak.com" target="_blank" rel="noopener">Daleelak (getdaleelak.com)</a>. استرشادي، والفرق عن محل الصاغة ممكن يبان.</p></section>
+  <section class="ps p-gd"><p class="eyebrow">تقدير الزكاة</p><h2>الزكاة على دهبك</h2>
+  <label>الدهب ده:</label>${chipsHtml('gk', [['save', 'ادخار أو تجارة'], ['wear', 'زينة للبس']], kind)}
   ${GK.map((k) => `<label for="gg${k}">جرامات عيار ${k}</label><input id="gg${k}" data-gg="${k}" type="text" inputmode="decimal" value="${esc(g[k] || '')}">`).join('')}
   <div id="zres">${zakatCalc()}</div>
   <p class="sub" style="font-size:12px">الأوزان بتتحفظ على جهازك بس، ومبتتضافش لحساباتك.</p></section>`;
@@ -191,17 +209,33 @@ async function checkAdmin() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkAdmin(); });
 async function save(next) {
-  if (!access().ok) { toast(BLOCKMSG); return; }
+  if (!access().ok) { toast(BLOCKMSG); return false; }
   store = next; if (aw === 'main') mainStore = next; else { const w = wl.x.find((y) => y.id === aw); if (w) w.d = next; }
-  return commit();
+  return commit([aw === 'main' ? 'main' : 'w:' + aw]);
 }
-async function commit() {
+function buildUpd(kinds) {
+  const u = {};
+  for (const k of kinds) {
+    if (k === 'main') Object.assign(u, mainStore);
+    else if (k === 'meta') u.wn = wl.n;
+    else if (k.startsWith('w:')) { const w = wl.x.find((y) => y.id === k.slice(2)); if (w) u['wx.' + w.id] = { n: w.n, d: w.d, o: w.o }; }
+    else if (k.startsWith('x:')) u['wx.' + k.slice(2)] = deleteField();
+  }
+  if (wlegacy) { u.ws = deleteField(); wl.x.forEach((w) => { u['wx.' + w.id] = { n: w.n, d: w.d, o: w.o }; }); }
+  return u;
+}
+async function commit(kinds) {
   cacheLocal(); render();
-  if (!user) return;
+  if (!user) return true;
+  const upd = buildUpd(kinds || ['main']);
   syncState = offNow() ? 'أوفلاين: اتحفظ على جهازك وهيتزامن لما النت يرجع' : 'جاري الحفظ...'; paintStatus();
-  try { await setDoc(doc(db, 'users', user.uid), { ...rootRaw(), updatedAt: Date.now() }); syncState = 'تم الحفظ ومتزامن ✓'; }
-  catch (e) { syncState = 'مش متزامن لسه (هيتحفظ لما الإنترنت يرجع)'; }
-  paintStatus();
+  const ref = doc(db, 'users', user.uid); let ok = false;
+  try {
+    try { await updateDoc(ref, { ...upd, updatedAt: Date.now() }); }
+    catch (e) { if (e && e.code === 'not-found') await setDoc(ref, { ...rootRaw(), updatedAt: Date.now() }); else throw e; }
+    wlegacy = false; syncState = 'تم الحفظ ومتزامن ✓'; ok = true;
+  } catch (e) { syncState = 'مش متزامن لسه (هيتحفظ لما الإنترنت يرجع)'; }
+  paintStatus(); return ok;
 }
 function paintStatus() { const el = $('#status'); if (el) el.textContent = syncState; }
 
@@ -509,11 +543,18 @@ function debtsView() {
 }
 
 
-let wst = { del: false, rst: false }, wmsg = '';
+let wst = { del: false, rst: false, undo: false }, wmsg = '';
+const hasData = (d) => d.e.length || d.rc.length || d.gl.length || d.db.length || d.gm.length || d.qk.length || d.inc > 0 || Object.keys(d.bg || {}).length;
+function doRestore(mode, p) {
+  const snap = clean(p.d), cur = store, key = rbKey(), had = hasData(cur); let next = snap;
+  if (mode === 'merge') { let nx = snap.nx; next = { ...snap, e: [...snap.e, ...cur.e.map((x) => ({ ...x, i: nx++, r: undefined, g: undefined }))].map((x) => { const o = { ...x }; if (o.r === undefined) delete o.r; if (o.g === undefined) delete o.g; return o; }), nx }; }
+  wst.undo = false; wmsg = mode === 'merge' ? 'اترجعت البيانات القديمة وضفنا عليها الحركات الجديدة ✓' : 'اترجعت البيانات القديمة ✓';
+  save(next).then((ok) => { if (!ok) return; try { if (had) localStorage.setItem(key, JSON.stringify({ at: Date.now(), n: curName(), d: cur })); else localStorage.removeItem(key); } catch (e) {} });
+}
 const rbKey = () => 'fulusi.rb.' + (user ? user.uid : '') + '.' + aw;
 function switchW(id) {
   aw = id; try { localStorage.setItem(awKey(user.uid), id); } catch (e) {}
-  store = id === 'main' ? mainStore : wl.x.find((w) => w.id === id).d; viewMonth = THIS; wst = { del: false, rst: false };
+  store = id === 'main' ? mainStore : wl.x.find((w) => w.id === id).d; viewMonth = THIS; wst = { del: false, rst: false, undo: false };
 }
 function walletsView() {
   const all = [{ id: 'main', n: wl.n, d: mainStore }, ...wl.x];
@@ -526,7 +567,7 @@ function walletsView() {
   <p class="msg">${esc(wmsg)}</p></section>
   <section><p class="eyebrow">المحفظة المفتوحة: ${esc(curName())}</p><h2>إدارة المحفظة دي</h2>
   <label for="wrn">اسم المحفظة</label><input id="wrn" type="text" maxlength="20" value="${esc(curName())}"><button class="btn sec" id="wren" type="button">حفظ الاسم</button>
-  ${rb ? '<button class="btn sec" id="wundo" type="button">رجّع آخر مسح للمحفظة دي</button>' : ''}
+  ${rb ? (wst.undo ? `<div class="warn"><b>المحفظة فيها بيانات دلوقتي (${cnt(store)})</b><br>اختار: ندمج الحركات الجديدة مع القديمة المحفوظة (الأهداف والديون والجمعيات والميزانية والدخل بترجع زي القديم)، أو نستبدل كل حاجة بالقديم (الجديد هيتحفظ كنسخة أمان تقدر ترجعله). النسخة المحفوظة بتاريخ ${new Date(JSON.parse(rb).at).toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' })} وبتتحفظ على الجهاز ده بس.<div class="srow2"><button class="btn" id="wundom" type="button">ارجّع القديم وخلّي الجديد كمان</button><button class="btn sec" id="wundor" type="button">استبدل بالقديم</button><button class="btn ghost" id="wundox" type="button">إلغاء</button></div></div>` : '<button class="btn sec" id="wundo" type="button">رجّع آخر مسح للمحفظة دي (نسخة أمان على الجهاز ده)</button>') : ''}
   ${wst.rst ? `<div class="warn"><b>تمسح كل بيانات «${esc(curName())}»؟</b><br>هتتمسح ${cnt(store)} وكل الأهداف والجمعيات والديون اللي فيها وتبدأ من الصفر. المحافظ التانية مش هتتأثر. تقدر ترجّعها بعد كده من زر «رجّع آخر مسح» على الجهاز ده.<div class="srow2"><button class="btn" id="wrst2" type="button" style="background:#b3402f;color:#fff">أيوه، امسح وابدأ من جديد</button><button class="btn ghost" id="wrstx" type="button">لأ، سيبها</button></div></div>` : '<button class="btn ghost" id="wrst" type="button">مسح المحفظة والبدء من جديد</button>'}
   ${aw !== 'main' ? (wst.del ? `<div class="warn"><b>تحذف محفظة «${esc(curName())}» نهائياً؟</b><div class="srow2"><button class="btn" id="wdel2" type="button" style="background:#b3402f;color:#fff">أيوه، احذفها</button><button class="btn ghost" id="wdelx" type="button">لأ</button></div></div>` : '<button class="btn ghost" id="wdel" type="button">حذف المحفظة دي</button>') : ''}
   </section>`);
@@ -534,23 +575,33 @@ function walletsView() {
   if ($('#wadd')) $('#wadd').onclick = () => {
     if (!access().ok) { toast(BLOCKMSG); return; }
     const n = $('#wnn').value.trim().slice(0, 20); if (!n) { wmsg = 'اكتب اسم المحفظة.'; return render(); }
-    const id = 'w' + Date.now().toString(36); wl.x.push({ id, n, d: { ...EMPTY(), th: mainStore.th } }); switchW(id); wmsg = 'اتعملت محفظة «' + n + '» وفتحتها ✓'; commit();
+    const id = 'w' + Date.now().toString(36); wl.x.push({ id, n, d: { ...EMPTY(), th: mainStore.th }, o: Date.now() }); switchW(id); wmsg = 'اتعملت محفظة «' + n + '» وفتحتها ✓'; commit(['w:' + id]);
   };
   $('#wren').onclick = () => {
     const n = $('#wrn').value.trim().slice(0, 20); if (!n) { wmsg = 'اكتب اسم.'; return render(); }
-    if (aw === 'main') wl.n = n; else wl.x.find((w) => w.id === aw).n = n; wmsg = 'اتحفظ الاسم ✓'; commit();
+    if (aw === 'main') wl.n = n; else wl.x.find((w) => w.id === aw).n = n; wmsg = 'اتحفظ الاسم ✓'; commit([aw === 'main' ? 'meta' : 'w:' + aw]);
   };
   if ($('#wrst')) $('#wrst').onclick = () => { wst.rst = true; wst.del = false; render(); };
   if ($('#wrstx')) $('#wrstx').onclick = () => { wst.rst = false; render(); };
-  if ($('#wrst2')) $('#wrst2').onclick = () => {
+  if ($('#wrst2')) $('#wrst2').onclick = async () => {
     if (!access().ok) { toast(BLOCKMSG); return; }
-    try { localStorage.setItem(rbKey(), JSON.stringify(store)); } catch (e) {}
-    wst.rst = false; wmsg = 'اتمسحت المحفظة وبدأت من جديد ✓'; save({ ...EMPTY(), th: store.th });
+    const key = rbKey(), val = JSON.stringify({ at: Date.now(), n: curName(), d: store });
+    let okS = false; try { localStorage.setItem(key, val); okS = localStorage.getItem(key) === val; } catch (e) {}
+    wst.rst = false;
+    if (!okS) { wmsg = 'مقدرتش أحفظ نسخة أمان على جهازك، فمسحتش حاجة. انسخ نسخة احتياطية من «الضبط» الأول وجرّب تاني.'; return render(); }
+    wmsg = 'اتمسحت المحفظة وبدأت من جديد ✓ (نسخة الأمان محفوظة على الجهاز ده)'; save({ ...EMPTY(), th: store.th });
   };
-  if ($('#wundo')) $('#wundo').onclick = () => { try { const p = JSON.parse(rb); wmsg = 'اترجعت البيانات ✓'; save(clean(p)); localStorage.removeItem(rbKey()); } catch (e) { wmsg = 'مقدرتش أرجّعها.'; render(); } };
+  if ($('#wundo')) $('#wundo').onclick = () => {
+    let p = null; try { p = JSON.parse(rb); clean(p.d); } catch (e) { wmsg = 'مقدرتش أقرأ نسخة الأمان.'; return render(); }
+    if (hasData(store)) { wst.undo = true; return render(); }
+    doRestore('replace', p);
+  };
+  if ($('#wundox')) $('#wundox').onclick = () => { wst.undo = false; render(); };
+  if ($('#wundom')) $('#wundom').onclick = () => doRestore('merge', JSON.parse(rb));
+  if ($('#wundor')) $('#wundor').onclick = () => doRestore('replace', JSON.parse(rb));
   if ($('#wdel')) $('#wdel').onclick = () => { wst.del = true; wst.rst = false; render(); };
   if ($('#wdelx')) $('#wdelx').onclick = () => { wst.del = false; render(); };
-  if ($('#wdel2')) $('#wdel2').onclick = () => { const id = aw; wl.x = wl.x.filter((w) => w.id !== id); switchW('main'); wmsg = 'اتحذفت المحفظة ✓'; commit(); };
+  if ($('#wdel2')) $('#wdel2').onclick = () => { const id = aw; wl.x = wl.x.filter((w) => w.id !== id); switchW('main'); wmsg = 'اتحذفت المحفظة ✓'; commit(['x:' + id]); };
 }
 
 let delId = null, edId = null, edErr = '';
@@ -680,19 +731,20 @@ function settingsView() {
   <section class="ps m"><p class="eyebrow">على موبايلك</p><h2>ثبّت فلوسي كتطبيق</h2>
   ${installEv ? '<button class="btn" id="inst" type="button">تثبيت التطبيق</button>' : '<p class="sub">على أندرويد (كروم): قايمة النقط التلاتة ثم «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».<br>على آيفون (سفاري): زرار المشاركة ثم «إضافة إلى الشاشة الرئيسية».</p>'}</section>
   <p class="msg" id="smsg">${esc(setMsg)}</p>
-  <section class="ps m"><p class="eyebrow">نسخة إضافية</p><h2>نسخة احتياطية</h2>
-  <p class="sub">بياناتك محفوظة على حسابك. ولو عايز نسخة إضافية، انسخ النص ده واحتفظ بيه. الاستيراد بيستبدل كل بياناتك.</p>
+  <section class="ps m"><p class="eyebrow">نسخة إضافية</p><h2>نسخة احتياطية لمحفظة «${esc(curName())}» بس</h2>
+  <p class="sub">النسخة دي فيها بيانات المحفظة المفتوحة دلوقتي بس: «${esc(curName())}» (${store.e.length} حركة)، ومش فيها المحافظ التانية. الاستيراد بيستبدل كل بيانات «${esc(curName())}» بس. لنسخ محفظة تانية افتحها الأول.</p>
   <textarea id="bk" readonly rows="4">${esc(backup)}</textarea>
   <button class="btn sec" id="cp" type="button">نسخ النسخة الاحتياطية</button>
-  <label for="imp">استيراد من نسخة</label><textarea id="imp" rows="4" placeholder="الصق النسخة الاحتياطية هنا"></textarea>
-  <button class="btn sec" id="doimp" type="button">${confirmImp ? 'اضغط تاني لتأكيد الاستيراد' : 'استيراد'}</button></section></div>`);
+  <label for="imp">استيراد داخل «${esc(curName())}» (بيستبدل بياناتها)</label><textarea id="imp" rows="4" placeholder="الصق النسخة الاحتياطية هنا"></textarea>
+  <button class="btn sec" id="doimp" type="button">${confirmImp ? 'اضغط تاني: هستبدل بيانات «' + esc(curName()) + '» بالنسخة' : 'استيراد'}</button></section></div>`);
   const upd = () => { $('#npv').textContent = $('#np').value + '٪'; $('#spv').textContent = $('#sp').value + '٪'; };
   bindPush();
   $('#np').oninput = () => { if (+$('#np').value + +$('#sp').value > 100) $('#sp').value = 100 - $('#np').value; upd(); $('#wantv').textContent = 'الرغبات هي الباقي: ' + (100 - $('#np').value - $('#sp').value) + '٪.'; };
   $('#sp').oninput = () => { if (+$('#np').value + +$('#sp').value > 100) $('#np').value = 100 - $('#sp').value; upd(); $('#wantv').textContent = 'الرغبات هي الباقي: ' + (100 - $('#np').value - $('#sp').value) + '٪.'; };
   $('#np').onchange = $('#sp').onchange = () => save({ ...store, np: +$('#np').value, sp: +$('#sp').value });
   $('#saveinc').onclick = () => { const v = num($('#inc').value); if (v) { setMsg = 'اتحفظ الدخل ✓'; save({ ...store, inc: v }); } else $('#smsg').textContent = 'اكتب رقم صحيح.'; };
-  if (part === 'gd') loadGold(false);
+  if (part === 'gd') { loadGold(false); if (!goldTimer) goldTimer = setInterval(goldTick, 300000); }
+  document.querySelectorAll('[data-chips=gk] .chip').forEach((b) => b.onclick = () => { try { localStorage.setItem('fulusi_gk', b.dataset.v); } catch (e) {} render(); });
   $('#gdref').onclick = () => { loadGold(true); render(); };
   document.querySelectorAll('[data-gg]').forEach((i) => i.oninput = () => { const g = goldGrams(); g[i.dataset.gg] = i.value; localStorage.setItem('fulusi_gg', JSON.stringify(g)); $('#zres').innerHTML = zakatCalc(); });
   $('#addgm').onclick = () => { const a = num($('#gma').value), m = parseInt(digits($('#gmm').value), 10), t = parseInt(digits($('#gmt').value), 10), n = $('#gmn').value.trim() || 'جمعية'; if (!a || !(m >= 2 && m <= 60) || !(t >= 1 && t <= m)) { $('#smsg').textContent = 'اكتب القسط وعدد الأشهر (2 أو أكتر) ودورك من 1 لحد عدد الأشهر.'; return; } setMsg = 'اتضافت الجمعية ✓'; save({ ...store, gm: [...store.gm, { i: nid(store.gm), n: n.slice(0, 24), a, m, t, s: THIS }] }); };
@@ -713,7 +765,7 @@ function settingsView() {
     const t = $('#imp').value.trim(); if (!t) { $('#smsg').textContent = 'الصق النسخة الأول.'; return; }
     if (!confirmImp) { confirmImp = true; render(); const el = $('#imp'); if (el) el.value = t; return; }
     confirmImp = false;
-    try { const p = JSON.parse(t); if (!p || !Array.isArray(p.e) || typeof p.inc !== 'number') throw 0; const c = clean(p); setMsg = 'اتستورد ' + c.e.length + ' حركة ✓'; save(c); }
+    try { const p = JSON.parse(t); if (!p || !Array.isArray(p.e) || typeof p.inc !== 'number') throw 0; const c = clean(p); try { localStorage.setItem('fulusi.imp.' + user.uid + '.' + aw, JSON.stringify({ at: Date.now(), n: curName(), d: store })); } catch (e2) { setMsg = 'مقدرتش أحفظ نسخة أمان قبل الاستيراد، فمستوردتش.'; return render(); } setMsg = 'اتستورد ' + c.e.length + ' حركة جوه «' + curName() + '» ✓ (القديم محفوظ كنسخة أمان على الجهاز)'; save(c); }
     catch (e) { setMsg = 'النص ده مش نسخة احتياطية صحيحة.'; render(); }
   };
 }
@@ -770,7 +822,7 @@ function render() {
   if (!loaded) { app.innerHTML = '<p class="boot">جاري تحميل بياناتك...</p>'; return; }
   if (tab === 'log') logView(); else if (tab === 'debts') debtsView(); else if (tab === 'reports') reportsView(); else if (tab === 'wallets') walletsView(); else if (tab === 'admin' && isAdm) adminView(); else if (tab === 'settings' || tab.startsWith('setup')) settingsView(); else homeView();
 }
-window.addEventListener('hashchange', () => { tab = location.hash.replace('#', '') || 'home'; flash = ''; setMsg = ''; confirmImp = false; delId = null; edId = null; wst = { del: false, rst: false }; payOpen = null; delDebt = null; if (sh) { sh = null; drawSheet(); } render(); scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { tab = location.hash.replace('#', '') || 'home'; flash = ''; setMsg = ''; confirmImp = false; delId = null; edId = null; wst = { del: false, rst: false, undo: false }; payOpen = null; delDebt = null; if (sh) { sh = null; drawSheet(); } render(); scrollTo(0, 0); });
 
 onAuthStateChanged(auth, (u) => {
   if (unsub) { unsub(); unsub = null; }
