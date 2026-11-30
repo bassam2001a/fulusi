@@ -71,8 +71,8 @@ function clean(p) {
   s.gn = ''; s.gt = 0;
   s.qk = (Array.isArray(p.qk) ? p.qk : []).filter((x) => x && okc(x.c) && +x.a > 0).map((x) => ({ i: +x.i || 0, l: String(x.l || '').slice(0, 20), c: x.c, a: +x.a }));
   const idfix = (arr) => { let mx = arr.reduce((m, x) => Math.max(m, x.i), 0); arr.forEach((x) => { if (!x.i) x.i = ++mx; }); };
-  s.db = (Array.isArray(p.db) ? p.db : []).filter((x) => x && +x.t > 0 && (x.w === 'me' || x.w === 'them')).map((x) => ({ i: +x.i || 0, w: x.w, p: String(x.p || '').slice(0, 30), t: +x.t, mo: Math.max(0, +x.mo || 0), dd: Math.min(28, Math.max(0, +x.dd || 0)), n: String(x.n || '').slice(0, 40), py: (Array.isArray(x.py) ? x.py : []).filter((y) => y && +y.a > 0).map((y) => ({ m: String(y.m || ''), d: +y.d || 1, a: +y.a })).slice(-300) }));
-  s.gm = (Array.isArray(p.gm) ? p.gm : []).filter((x) => x && +x.a > 0 && +x.m >= 2).map((x) => ({ i: +x.i || 0, n: String(x.n || 'جمعية').slice(0, 24), a: +x.a, m: Math.min(60, Math.max(2, Math.round(+x.m))), t: Math.min(60, Math.max(1, Math.round(+x.t) || 1)), s: String(x.s || '') }));
+  s.db = (Array.isArray(p.db) ? p.db : []).filter((x) => x && +x.t > 0 && (x.w === 'me' || x.w === 'them')).map((x) => ({ i: +x.i || 0, w: x.w, p: String(x.p || '').slice(0, 30), t: +x.t, mo: Math.max(0, +x.mo || 0), dd: Math.min(28, Math.max(0, +x.dd || 0)), n: String(x.n || '').slice(0, 40), sd: dparse(x.sd) ? x.sd : '', ed: dparse(x.ed) ? x.ed : '', py: (Array.isArray(x.py) ? x.py : []).filter((y) => y && +y.a > 0).map((y) => ({ m: String(y.m || ''), d: +y.d || 1, a: +y.a })).slice(-300) }));
+  s.gm = (Array.isArray(p.gm) ? p.gm : []).filter((x) => x && +x.a > 0 && +x.m >= 2).map((x) => ({ i: +x.i || 0, n: String(x.n || 'جمعية').slice(0, 24), a: +x.a, m: Math.min(60, Math.max(2, Math.round(+x.m))), t: Math.min(60, Math.max(1, Math.round(+x.t) || 1)), s: String(x.s || ''), sd: dparse(x.sd) ? x.sd : '', ed: dparse(x.ed) ? x.ed : '' }));
   s.bk = {}; if (p.bk && typeof p.bk === 'object') for (const c of Object.keys(p.bk)) if (okc(c) && c !== 'save' && (p.bk[c] === 'need' || p.bk[c] === 'want')) s.bk[c] = p.bk[c];
   s.th = p.th === 'dark' || p.th === 'light' ? p.th : 'auto';
   idfix(s.rc); idfix(s.gl); idfix(s.qk); idfix(s.db); idfix(s.gm);
@@ -491,6 +491,10 @@ function quickAdd(raw) {
 const LOADER = (l) => '<div class="boot"><svg class="wl" viewBox="0 0 120 110" width="132" height="121" aria-hidden="true"><defs><clipPath id="wlc"><rect x="14" y="44" width="92" height="56" rx="12"/></clipPath></defs><g class="coin c1"><circle cx="46" cy="0" r="9"/><text x="46" y="4" text-anchor="middle">£</text></g><g class="coin c2"><circle cx="64" cy="0" r="9"/><text x="64" y="4" text-anchor="middle">£</text></g><g class="coin c3"><circle cx="82" cy="0" r="9"/><text x="82" y="4" text-anchor="middle">£</text></g><rect class="wb" x="14" y="44" width="92" height="56" rx="12"/><g clip-path="url(#wlc)"><rect class="wf" x="14" y="44" width="92" height="56"/></g><path class="wfl" d="M14 56 Q14 44 26 44 H94 Q106 44 106 56" fill="none"/><rect class="wt" x="78" y="62" width="34" height="22" rx="8"/><circle class="wd" cx="92" cy="73" r="3.5"/></svg><p class="bl">'+l+'</p></div>';
 const LOADLINES = ["فلوسك في أمان، لحظة ونرتّبها لك 💚","كل جنيه بيتحسب.. ثواني ونبدأ","بنجهّز محفظتك، ثواني وتبقى جاهزة","خطوة صغيرة النهارده، راحة بالك بكرة"];
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const dparse = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? new Date(v + 'T12:00:00') : null;
+const mbetween = (a, b) => { let n = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth(); if (b.getDate() < a.getDate()) n--; return n; };
+const dplan = (sd, ed) => { const a = dparse(sd), b = dparse(ed); if (!a || !b || b < a) return null; const n = Math.max(1, mbetween(a, b) + 1), el = Math.min(n, Math.max(0, mbetween(a, now) + 1)); return { a, n, el, left: n - el }; };
+const dlab = (v) => new Date(v + 'T12:00:00').toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
 function gmInfo(g) {
   const [sy, sm] = (g.s || THIS).split('-').map(Number), k = Math.min(g.m, Math.max(1, (now.getFullYear() * 12 + now.getMonth() + 1) - (sy * 12 + sm) + 1));
   const over = ((now.getFullYear() * 12 + now.getMonth() + 1) - (sy * 12 + sm)) >= g.m;
@@ -539,7 +543,7 @@ function debtsView() {
   const sum = (a) => a.reduce((t, x) => t + debtRem(x), 0);
   const card = (x) => { const pd = debtPaid(x), rem = debtRem(x), p = Math.min(100, pd / x.t * 100), done = rem === 0;
     return `<div class="card debt"><div class="t2"><b>${esc(x.p)}</b><span class="${x.w === 'me' ? 'bad' : 'ok'}">${done ? 'تم السداد ✓' : 'باقي ' + fmt(rem)}</span></div>
-    <small class="sub">${x.w === 'me' ? 'عليك' : 'ليك'} · الإجمالي ${fmt(x.t)}${x.mo ? ' · قسط ' + fmt(x.mo) + (x.dd ? ' يوم ' + x.dd : '') : ''}${x.n ? ' · ' + esc(x.n) : ''}</small>
+    <small class="sub">${x.w === 'me' ? 'عليك' : 'ليك'} · الإجمالي ${fmt(x.t)}${x.mo ? ' · قسط ' + fmt(x.mo) + (x.dd ? ' يوم ' + x.dd : '') : ''}${x.n ? ' · ' + esc(x.n) : ''}</small>${(() => { const pl = dplan(x.sd, x.ed); return pl ? `<small class="sub">من ${dlab(x.sd)} لحد ${dlab(x.ed)} · ${pl.n} شهر${pl.el > 0 ? ` · عدّى ${pl.el} وفاضل ${pl.left}` : ` · لسه ما بدأش`}${pl.el > 0 && !done ? ` · باقي ${fmt(rem)} من النهارده` : ''}</small>` : ''; })()}
     <div class="hb"><div class="b"><i style="width:${Math.max(2, p)}%;background:${x.w === 'me' ? '#d33a45' : '#73a89a'}"></i></div><div class="t"><span>${x.w === 'me' ? 'اتدفع' : 'اتسدد'} ${fmt(pd)}</span><span>${Math.round(p)}٪</span></div></div>
     ${payOpen === x.i ? `<label for="pa">${x.w === 'me' ? 'المبلغ اللي دفعته' : 'المبلغ اللي استلمته'}</label><input id="pa" type="text" inputmode="decimal" value="${x.mo ? Math.min(x.mo, rem) : rem}"><div class="chips" style="margin-top:8px"><button type="button" class="chip on" id="plog">${x.w === 'me' ? 'يتسجل كمصروف' : 'يتسجل كدخل'}</button></div><button class="btn" id="pgo" type="button">تأكيد</button> <button class="btn ghost" id="pno" type="button">إلغاء</button>` : `<div class="srow2">${done ? '' : `<button class="btn sec" data-pay="${x.i}" type="button">${x.w === 'me' ? 'سجّل دفعة' : 'سجّل استلام'}</button>`}<button class="btn ghost" data-ddel="${x.i}" type="button">${delDebt === x.i ? 'تأكيد الحذف' : 'حذف'}</button></div>`}</div>`; };
   shell(`<section><p class="eyebrow">اللي عليك واللي ليك</p><h2>الديون والأقساط</h2>
@@ -551,6 +555,10 @@ function debtsView() {
   <label for="dt">المبلغ الكلي (جنيه)</label><input id="dt" type="text" inputmode="decimal">
   <label for="dm">القسط الشهري (اختياري)</label><input id="dm" type="text" inputmode="decimal">
   <label for="dd">يوم القسط من الشهر (اختياري، 1 لـ 28)</label><input id="dd" type="text" inputmode="numeric">
+  <label for="dsd">تاريخ البداية (اختياري)</label><input id="dsd" type="date">
+  <label for="ded">تاريخ النهاية (اختياري)</label><input id="ded" type="date">
+  <p class="sub" id="dprev"></p>
+  <div class="chips" style="margin-top:8px"><button type="button" class="chip on" id="dpast">لو البداية فاتت: اعتبر الأقساط اللي عدّت اتسددت</button></div>
   <label for="dn">ملاحظة (اختياري)</label><input id="dn" type="text" maxlength="40">
   <button class="btn" id="dadd" type="button">إضافة</button><p class="msg" id="dmsg">${esc(dmsg)}</p></section>`);
   document.querySelectorAll('[data-chips=dw] .chip').forEach((b) => b.onclick = () => { dform.w = b.dataset.v; dmsg = ''; render(); });
@@ -566,11 +574,20 @@ function debtsView() {
     if (logIt) { e = [...e, { i: nx, m: THIS, d: now.getDate(), k: x.w === 'me' ? 'o' : 'i', c: x.w === 'me' ? 'other' : 'in', a: amt, n: ((x.w === 'me' ? 'قسط ' : 'استلام ') + x.p).slice(0, 30) }]; nx++; }
     payOpen = null; toast('اتسجلت الدفعة ✓'); save({ ...store, db, e, nx });
   };
+  const dprev = () => { const pl = dplan($('#dsd').value, $('#ded').value), t = num($('#dt').value), el = $('#dprev'); if (!$('#dsd').value || !$('#ded').value) { el.textContent = ''; return; } if (!pl) { el.textContent = 'تاريخ النهاية لازم يكون بعد البداية.'; return; } const mo = num($('#dm').value) || (t ? Math.ceil(t / pl.n) : 0); el.textContent = 'المدة ' + pl.n + ' شهر' + (mo ? ' · القسط ' + fmt(mo) : '') + (pl.el > 0 ? ' · عدّى ' + pl.el + ' وفاضل ' + pl.left + (mo ? ' · الباقي ' + fmt(Math.max(0, t - mo * pl.el)) : '') : ' · لسه ما بدأش'); };
+  ['dsd', 'ded', 'dt', 'dm'].forEach((id) => $('#' + id).addEventListener('input', dprev));
+  const dpast = $('#dpast'); dpast.onclick = () => dpast.classList.toggle('on');
   $('#dadd').onclick = () => {
-    const p = $('#dp').value.trim().slice(0, 30), t = num($('#dt').value), mo = num($('#dm').value), ddv = $('#dd').value.trim(), dd = ddv ? parseInt(digits(ddv), 10) : 0;
+    const p = $('#dp').value.trim().slice(0, 30), t = num($('#dt').value), mo0 = num($('#dm').value), ddv = $('#dd').value.trim(), sd = $('#dsd').value, ed = $('#ded').value;
+    let dd = ddv ? parseInt(digits(ddv), 10) : 0;
     if (!p || !t) { $('#dmsg').textContent = 'اكتب الاسم والمبلغ الكلي.'; return; }
     if (ddv && !(dd >= 1 && dd <= 28)) { $('#dmsg').textContent = 'اليوم من 1 لـ 28.'; return; }
-    dmsg = 'اتضاف ✓'; save({ ...store, db: [...store.db, { i: nid(store.db), w: dform.w, p, t, mo: Math.min(mo, t), dd, n: $('#dn').value.trim().slice(0, 40), py: [] }] });
+    if ((sd && !ed) || (!sd && ed)) { $('#dmsg').textContent = 'اكتب تاريخ البداية والنهاية مع بعض.'; return; }
+    const pl = sd ? dplan(sd, ed) : null; if (sd && !pl) { $('#dmsg').textContent = 'تاريخ النهاية لازم يكون بعد البداية.'; return; }
+    let mo = mo0; if (pl && !mo) mo = Math.ceil(t / pl.n); if (pl && !dd) dd = Math.min(28, pl.a.getDate());
+    let py = [];
+    if (pl && pl.el > 0 && dpast.classList.contains('on') && mo > 0) { let left = t; for (let k = 0; k < pl.el && left > 0; k++) { const d = new Date(pl.a.getFullYear(), pl.a.getMonth() + k, 1, 12); const a = Math.min(mo, left); left -= a; py.push({ m: mkey(d), d: Math.min(28, pl.a.getDate()), a }); } }
+    dmsg = 'اتضاف ✓'; save({ ...store, db: [...store.db, { i: nid(store.db), w: dform.w, p, t, mo: Math.min(mo, t), dd, n: $('#dn').value.trim().slice(0, 40), sd: pl ? sd : '', ed: pl ? ed : '', py }] });
   };
 }
 
@@ -752,9 +769,13 @@ function settingsView() {
   <section class="ps p-gm"><p class="eyebrow">فلوس بتتلم كل شهر</p><h2>الجمعيات</h2>
   ${store.gm.map((g) => { const f = gmInfo(g); return `<div class="card debt"><div class="t2"><b>${esc(g.n)}</b><span class="ok">تقبض ${fmt(g.a * g.m)}</span></div><small class="sub">قسط ${fmt(g.a)} شهرياً · ${g.m} أشهر · دورك الشهر ${g.t} · بدأت ${mname(g.s || THIS)}</small>
   <div class="hb"><div class="b"><i style="width:${Math.max(2, f.k / g.m * 100)}%"></i></div><div class="t"><span>${f.over ? 'خلصت' : 'الشهر ' + f.k + ' من ' + g.m}</span><span>${f.mine && !f.got ? 'دورك دلوقتي' : f.got ? 'قبضت ✓' : ''}</span></div></div>
+  ${f.over ? '' : `<small class="sub">${g.sd ? 'من ' + dlab(g.sd) + ' لحد ' + dlab(g.ed) + ' · ' : ''}فاضل ${g.m - f.k + 1 - (f.paid ? 1 : 0)} قسط · باقي تدفع ${fmt(g.a * (g.m - f.k + 1 - (f.paid ? 1 : 0)))}</small>`}
   <div class="srow2">${f.over ? '' : `<button class="btn sec" data-gmpay="${g.i}" type="button" ${f.paid ? 'disabled' : ''}>${f.paid ? 'قسط الشهر اتسجل ✓' : 'سجّل قسط الشهر'}</button>`}${f.mine && !f.got ? `<button class="btn" data-gmrecv="${g.i}" type="button">استلمت ${fmt(g.a * g.m)}</button>` : ''}<button class="btn ghost" data-gmdel="${g.i}" type="button">حذف</button></div></div>`; }).join('')}
   <label for="gmn">اسم الجمعية</label><input id="gmn" type="text" maxlength="24">
   <label for="gma">القسط الشهري (جنيه)</label><input id="gma" type="text" inputmode="decimal">
+  <label for="gmsd">تاريخ البداية (اختياري)</label><input id="gmsd" type="date">
+  <label for="gmed">تاريخ النهاية (اختياري، وهيحسب عدد الأشهر لوحده)</label><input id="gmed" type="date">
+  <p class="sub" id="gmprev"></p>
   <label for="gmm">عدد الأشهر (عدد الأعضاء)</label><input id="gmm" type="text" inputmode="numeric">
   <label for="gmt">دورك في الشهر رقم كام</label><input id="gmt" type="text" inputmode="numeric">
   <button class="btn sec" id="addgm" type="button">إضافة جمعية</button></section>
@@ -783,7 +804,9 @@ function settingsView() {
   document.querySelectorAll('[data-chips=gk] .chip').forEach((b) => b.onclick = () => { try { localStorage.setItem('fulusi_gk', b.dataset.v); } catch (e) {} render(); });
   $('#gdref').onclick = () => { loadGold(true); render(); };
   document.querySelectorAll('[data-gg]').forEach((i) => i.oninput = () => { const g = goldGrams(); g[i.dataset.gg] = i.value; localStorage.setItem('fulusi_gg', JSON.stringify(g)); $('#zres').innerHTML = zakatCalc(); });
-  $('#addgm').onclick = () => { const a = num($('#gma').value), m = parseInt(digits($('#gmm').value), 10), t = parseInt(digits($('#gmt').value), 10), n = $('#gmn').value.trim() || 'جمعية'; if (!a || !(m >= 2 && m <= 60) || !(t >= 1 && t <= m)) { $('#smsg').textContent = 'اكتب القسط وعدد الأشهر (2 أو أكتر) ودورك من 1 لحد عدد الأشهر.'; return; } setMsg = 'اتضافت الجمعية ✓'; save({ ...store, gm: [...store.gm, { i: nid(store.gm), n: n.slice(0, 24), a, m, t, s: THIS }] }); };
+  const gprev = () => { const pl = dplan($('#gmsd').value, $('#gmed').value), el = $('#gmprev'), a = num($('#gma').value); if (!$('#gmsd').value || !$('#gmed').value) { el.textContent = ''; return; } if (!pl) { el.textContent = 'تاريخ النهاية لازم يكون بعد البداية.'; return; } if (pl.n >= 2 && pl.n <= 60) $('#gmm').value = pl.n; el.textContent = 'المدة ' + pl.n + ' شهر' + (pl.el > 0 ? ' · عدّى ' + pl.el + ' وفاضل ' + pl.left + (a ? ' · باقي تدفع ' + fmt(a * pl.left) : '') : ' · لسه ما بدأتش'); };
+  ['gmsd', 'gmed', 'gma'].forEach((id) => $('#' + id).addEventListener('input', gprev));
+  $('#addgm').onclick = () => { const gsd = $('#gmsd').value, ged = $('#gmed').value, gpl = gsd && ged ? dplan(gsd, ged) : null; if ((gsd || ged) && !gpl) { $('#smsg').textContent = 'اكتب تاريخ البداية والنهاية صح (النهاية بعد البداية).'; return; } if (gpl && gpl.n >= 2 && gpl.n <= 60) $('#gmm').value = gpl.n; const a = num($('#gma').value), m = parseInt(digits($('#gmm').value), 10), t = parseInt(digits($('#gmt').value), 10), n = $('#gmn').value.trim() || 'جمعية'; if (!a || !(m >= 2 && m <= 60) || !(t >= 1 && t <= m)) { $('#smsg').textContent = 'اكتب القسط وعدد الأشهر (2 أو أكتر) ودورك من 1 لحد عدد الأشهر.'; return; } setMsg = 'اتضافت الجمعية ✓'; save({ ...store, gm: [...store.gm, { i: nid(store.gm), n: n.slice(0, 24), a, m, t, s: gpl ? mkey(gpl.a) : THIS, sd: gpl ? gsd : '', ed: gpl ? ged : '' }] }); };
   document.querySelectorAll('[data-gmdel]').forEach((b) => b.onclick = () => { if (!confirm('تحذف الجمعية دي؟ اللي اتسجل منها مش هيتمسح.')) return; save({ ...store, gm: store.gm.filter((g) => g.i !== +b.dataset.gmdel) }); });
   document.querySelectorAll('[data-gmpay]').forEach((b) => b.onclick = () => { const g = store.gm.find((x) => x.i === +b.dataset.gmpay); if (!g) return; const e = { i: store.nx, m: THIS, d: now.getDate(), k: 'o', c: 'other', a: g.a, n: gmInfo(g).tag }; toast('اتسجل قسط الجمعية ✓'); save({ ...store, e: [...store.e, e], nx: store.nx + 1 }); });
   document.querySelectorAll('[data-gmrecv]').forEach((b) => b.onclick = () => { const g = store.gm.find((x) => x.i === +b.dataset.gmrecv); if (!g) return; const e = { i: store.nx, m: THIS, d: now.getDate(), k: 'i', c: 'in', a: g.a * g.m, n: ('قبض ' + g.n).slice(0, 30) }; toast('اتسجل قبض الجمعية ✓'); save({ ...store, e: [...store.e, e], nx: store.nx + 1 }); });
