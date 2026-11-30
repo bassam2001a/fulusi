@@ -71,7 +71,7 @@ function clean(p) {
   s.gn = ''; s.gt = 0;
   s.qk = (Array.isArray(p.qk) ? p.qk : []).filter((x) => x && okc(x.c) && +x.a > 0).map((x) => ({ i: +x.i || 0, l: String(x.l || '').slice(0, 20), c: x.c, a: +x.a }));
   const idfix = (arr) => { let mx = arr.reduce((m, x) => Math.max(m, x.i), 0); arr.forEach((x) => { if (!x.i) x.i = ++mx; }); };
-  s.db = (Array.isArray(p.db) ? p.db : []).filter((x) => x && +x.t > 0 && (x.w === 'me' || x.w === 'them')).map((x) => ({ i: +x.i || 0, w: x.w, p: String(x.p || '').slice(0, 30), t: +x.t, mo: Math.max(0, +x.mo || 0), dd: Math.min(28, Math.max(0, +x.dd || 0)), n: String(x.n || '').slice(0, 40), sd: dparse(x.sd) ? x.sd : '', ed: dparse(x.ed) ? x.ed : '', py: (Array.isArray(x.py) ? x.py : []).filter((y) => y && +y.a > 0).map((y) => ({ m: String(y.m || ''), d: +y.d || 1, a: +y.a })).slice(-300) }));
+  s.db = (Array.isArray(p.db) ? p.db : []).filter((x) => x && +x.t > 0 && (x.w === 'me' || x.w === 'them')).map((x) => ({ i: +x.i || 0, w: x.w, p: String(x.p || '').slice(0, 30), t: +x.t, mo: Math.max(0, +x.mo || 0), dd: Math.min(28, Math.max(0, +x.dd || 0)), n: String(x.n || '').slice(0, 40), sd: dparse(x.sd) ? x.sd : '', ed: dparse(x.ed) ? x.ed : '', py: (Array.isArray(x.py) ? x.py : []).filter((y) => y && +y.a > 0).map((y) => { const o = { m: String(y.m || ''), d: +y.d || 1, a: +y.a }; if (+y.e > 0) o.e = +y.e; return o; }).slice(-300) }));
   s.gm = (Array.isArray(p.gm) ? p.gm : []).filter((x) => x && +x.a > 0 && +x.m >= 2).map((x) => ({ i: +x.i || 0, n: String(x.n || 'جمعية').slice(0, 24), a: +x.a, m: Math.min(60, Math.max(2, Math.round(+x.m))), t: Math.min(60, Math.max(1, Math.round(+x.t) || 1)), s: String(x.s || ''), sd: dparse(x.sd) ? x.sd : '', ed: dparse(x.ed) ? x.ed : '' }));
   s.bk = {}; if (p.bk && typeof p.bk === 'object') for (const c of Object.keys(p.bk)) if (okc(c) && c !== 'save' && (p.bk[c] === 'need' || p.bk[c] === 'want')) s.bk[c] = p.bk[c];
   s.th = p.th === 'dark' || p.th === 'light' ? p.th : 'auto';
@@ -538,6 +538,17 @@ function homeView() {
 const debtPaid = (x) => x.py.reduce((t, p) => t + p.a, 0);
 const debtRem = (x) => Math.max(0, x.t - debtPaid(x));
 const TODAY = THIS + '-' + String(now.getDate()).padStart(2, '0');
+let histOpen = null, hEdit = null, hDel = null;
+const payTag = (x) => ((x.w === 'me' ? 'قسط ' : 'استلام ') + x.p).slice(0, 30);
+const payLink = (x, p) => store.e.find((en) => (p.e && en.i === p.e)) || (p.e ? null : store.e.find((en) => en.k === (x.w === 'me' ? 'o' : 'i') && en.n === payTag(x) && en.m === p.m && en.d === p.d && en.a === p.a)) || null;
+const histHtml = (x) => {
+  if (histOpen !== x.i) return '';
+  const rows = x.py.map((p, k) => ({ p, k })).sort((a, b) => (b.p.m + String(b.p.d).padStart(2, '0')).localeCompare(a.p.m + String(a.p.d).padStart(2, '0')) || b.k - a.k);
+  if (!rows.length) return '<div class="card" style="margin-top:8px"><small class="sub">مفيش دفعات متسجلة لسه.</small></div>';
+  return `<div style="margin-top:8px">${rows.map(({ p, k }) => { const lk = payLink(x, p), ds = p.d + '/' + p.m.slice(5) + '/' + p.m.slice(0, 4), key = x.i + '_' + k;
+    if (hEdit === key) return `<div class="card edit"><b>تعديل دفعة ${ds}</b><label for="hea">المبلغ (جنيه)</label><input id="hea" type="text" inputmode="decimal" value="${p.a}"><label for="hed">التاريخ</label><input id="hed" type="date" value="${p.m}-${String(p.d).padStart(2, '0')}" max="${TODAY}">${lk ? `<small class="sub">الحركة المرتبطة في الحركات هتتعدل معاها.</small>` : ''}<div class="srow2"><button class="btn" data-hsave="${key}" type="button">حفظ</button><button class="btn ghost" data-hno="1" type="button">إلغاء</button></div><p class="msg" id="hmsg"></p></div>`;
+    return `<div class="row"><div><b>${fmt(p.a)}</b><small>${ds}${lk ? ' · مسجلة في الحركات' : ''}</small></div><div class="srow2"><button class="btn ghost" data-hedit="${key}" type="button">تعديل</button><button class="btn ghost" data-hdel="${key}" type="button">${hDel === key ? 'تأكيد التراجع' : 'تراجع'}</button></div></div>`; }).join('')}</div>`;
+};
 let dform = { w: 'me' }, payOpen = null, dmsg = '', delDebt = null;
 function debtsView() {
   const me = store.db.filter((x) => x.w === 'me'), th = store.db.filter((x) => x.w === 'them');
@@ -546,7 +557,8 @@ function debtsView() {
     return `<div class="card debt"><div class="t2"><b>${esc(x.p)}</b><span class="${x.w === 'me' ? 'bad' : 'ok'}">${done ? 'تم السداد ✓' : 'باقي ' + fmt(rem)}</span></div>
     <small class="sub">${x.w === 'me' ? 'عليك' : 'ليك'} · الإجمالي ${fmt(x.t)}${x.mo ? ' · قسط ' + fmt(x.mo) + (x.dd ? ' يوم ' + x.dd : '') : ''}${x.n ? ' · ' + esc(x.n) : ''}</small>${x.py.length ? `<small class="sub" style="display:block">آخر ${x.w === 'me' ? 'دفعة' : 'استلام'}: ${(() => { const l = [...x.py].sort((p, q) => (p.m + String(p.d).padStart(2, '0')).localeCompare(q.m + String(q.d).padStart(2, '0'))).pop(); return l.d + '/' + l.m.slice(5) + '/' + l.m.slice(0, 4); })()} · ${x.py.length} ${x.py.length > 2 ? 'دفعات' : 'دفعة'}</small>` : ''}${(() => { const pl = dplan(x.sd, x.ed); return pl ? `<small class="sub" style="display:block">من ${dlab(x.sd)} لحد ${dlab(x.ed)} · ${pl.n} شهر${pl.el > 0 ? ` · عدّى ${pl.el} وفاضل ${pl.left}` : ` · لسه ما بدأش`}${pl.el > 0 && !done ? ` · باقي ${fmt(rem)} من النهارده` : ''}</small>` : ''; })()}
     <div class="hb"><div class="b"><i style="width:${Math.max(2, p)}%;background:${x.w === 'me' ? '#d33a45' : '#73a89a'}"></i></div><div class="t"><span>${x.w === 'me' ? 'اتدفع' : 'اتسدد'} ${fmt(pd)}</span><span>${Math.round(p)}٪</span></div></div>
-    ${payOpen === x.i ? `<label for="pa">${x.w === 'me' ? 'المبلغ اللي دفعته' : 'المبلغ اللي استلمته'}</label><input id="pa" type="text" inputmode="decimal" value="${x.mo ? Math.min(x.mo, rem) : rem}"><label for="pdt">${x.w === 'me' ? 'تاريخ الدفع' : 'تاريخ الاستلام'}</label><input id="pdt" type="date" value="${TODAY}" max="${TODAY}"><div class="chips" style="margin-top:8px"><button type="button" class="chip on" id="plog">${x.w === 'me' ? 'يتسجل كمصروف' : 'يتسجل كدخل'}</button></div><button class="btn" id="pgo" type="button">تأكيد</button> <button class="btn ghost" id="pno" type="button">إلغاء</button>` : `<div class="srow2">${done ? '' : `<button class="btn sec" data-pay="${x.i}" type="button">${x.w === 'me' ? 'سجّل دفعة' : 'سجّل استلام'}</button>`}<button class="btn ghost" data-ddel="${x.i}" type="button">${delDebt === x.i ? 'تأكيد الحذف' : 'حذف'}</button></div>`}</div>`; };
+    ${histHtml(x)}
+    ${payOpen === x.i ? `<label for="pa">${x.w === 'me' ? 'المبلغ اللي دفعته' : 'المبلغ اللي استلمته'}</label><input id="pa" type="text" inputmode="decimal" value="${x.mo ? Math.min(x.mo, rem) : rem}"><label for="pdt">${x.w === 'me' ? 'تاريخ الدفع' : 'تاريخ الاستلام'}</label><input id="pdt" type="date" value="${TODAY}" max="${TODAY}"><div class="chips" style="margin-top:8px"><button type="button" class="chip on" id="plog">${x.w === 'me' ? 'يتسجل كمصروف' : 'يتسجل كدخل'}</button></div><button class="btn" id="pgo" type="button">تأكيد</button> <button class="btn ghost" id="pno" type="button">إلغاء</button>` : `<div class="srow2">${done ? '' : `<button class="btn sec" data-pay="${x.i}" type="button">${x.w === 'me' ? 'سجّل دفعة' : 'سجّل استلام'}</button>`}<button class="btn ghost" data-hist="${x.i}" type="button">${histOpen === x.i ? 'اقفل السجل' : 'سجل السداد (' + x.py.length + ')'}</button><button class="btn ghost" data-ddel="${x.i}" type="button">${delDebt === x.i ? 'تأكيد الحذف' : 'حذف'}</button></div>`}</div>`; };
   shell(`<section><p class="eyebrow">اللي عليك واللي ليك</p><h2>الديون والأقساط</h2>
   <div class="facts"><div><span>باقي عليك</span><b class="bad">${fmt(sum(me))}</b></div><div><span>باقي ليك</span><b class="ok">${fmt(sum(th))}</b></div></div></section>
   ${store.db.length ? `<section>${store.db.map(card).join('')}</section>` : '<div class="warn"><b>مفيش ديون مسجلة</b><br>ضيف دين أو قسط من تحت.</div>'}
@@ -565,6 +577,24 @@ function debtsView() {
   document.querySelectorAll('[data-chips=dw] .chip').forEach((b) => b.onclick = () => { dform.w = b.dataset.v; dmsg = ''; render(); });
   document.querySelectorAll('[data-pay]').forEach((b) => b.onclick = () => { payOpen = +b.dataset.pay; render(); });
   document.querySelectorAll('[data-ddel]').forEach((b) => b.onclick = () => { const id = +b.dataset.ddel; if (delDebt === id) { delDebt = null; save({ ...store, db: store.db.filter((x) => x.i !== id) }); } else { delDebt = id; render(); } });
+  document.querySelectorAll('[data-hist]').forEach((b) => b.onclick = () => { const id = +b.dataset.hist; histOpen = histOpen === id ? null : id; hEdit = null; hDel = null; render(); });
+  document.querySelectorAll('[data-hedit]').forEach((b) => b.onclick = () => { hEdit = b.dataset.hedit; hDel = null; render(); });
+  document.querySelectorAll('[data-hno]').forEach((b) => b.onclick = () => { hEdit = null; render(); });
+  document.querySelectorAll('[data-hdel]').forEach((b) => b.onclick = () => {
+    const [di, k] = b.dataset.hdel.split('_').map(Number), key = b.dataset.hdel;
+    if (hDel !== key) { hDel = key; hEdit = null; render(); return; }
+    const x = store.db.find((y) => y.i === di); if (!x || !x.py[k]) return; const lk = payLink(x, x.py[k]);
+    const db = store.db.map((y) => y.i === di ? { ...y, py: y.py.filter((_, j) => j !== k) } : y), e = lk ? store.e.filter((en) => en.i !== lk.i) : store.e;
+    hDel = null; toast('اتراجعت الدفعة ✓'); save({ ...store, db, e });
+  });
+  document.querySelectorAll('[data-hsave]').forEach((b) => b.onclick = () => {
+    const [di, k] = b.dataset.hsave.split('_').map(Number), x = store.db.find((y) => y.i === di); if (!x || !x.py[k]) return;
+    const a = num($('#hea').value); let dt = $('#hed').value; if (!a) { $('#hmsg').textContent = 'اكتب مبلغ صحيح.'; return; } if (!dparse(dt) || dt > TODAY) { $('#hmsg').textContent = 'اختار تاريخ لحد النهارده.'; return; }
+    const others = x.py.reduce((t, p, j) => j === k ? t : t + p.a, 0); if (others + a > x.t) { $('#hmsg').textContent = 'المجموع هيعدّي إجمالي الدين (' + fmt(x.t) + '). أقصى مبلغ ' + fmt(x.t - others) + '.'; return; }
+    const old = x.py[k], lk = payLink(x, old), np = { ...old, m: dt.slice(0, 7), d: parseInt(dt.slice(8), 10), a }; if (lk) np.e = lk.i;
+    const db = store.db.map((y) => y.i === di ? { ...y, py: y.py.map((p, j) => j === k ? np : p) } : y), e = lk ? store.e.map((en) => en.i === lk.i ? { ...en, a, m: np.m, d: np.d } : en) : store.e;
+    hEdit = null; toast('اتعدلت الدفعة ✓'); save({ ...store, db, e });
+  });
   const lg = $('#plog'); if (lg) lg.onclick = () => lg.classList.toggle('on');
   const no = $('#pno'); if (no) no.onclick = () => { payOpen = null; render(); };
   const go = $('#pgo'); if (go) go.onclick = () => {
@@ -572,7 +602,8 @@ function debtsView() {
     const amt = Math.min(a, debtRem(x)) || a, logIt = lg.classList.contains('on');
     let pd = $('#pdt').value; if (!dparse(pd)) pd = TODAY; if (pd > TODAY) pd = TODAY;
     const pm = pd.slice(0, 7), pdy = parseInt(pd.slice(8), 10);
-    const db = store.db.map((y) => y.i === x.i ? { ...y, py: [...y.py, { m: pm, d: pdy, a: amt }] } : y);
+    const eid = logIt ? store.nx : 0, np = { m: pm, d: pdy, a: amt }; if (eid) np.e = eid;
+    const db = store.db.map((y) => y.i === x.i ? { ...y, py: [...y.py, np] } : y);
     let e = store.e, nx = store.nx;
     if (logIt) { e = [...e, { i: nx, m: pm, d: pdy, k: x.w === 'me' ? 'o' : 'i', c: x.w === 'me' ? 'other' : 'in', a: amt, n: ((x.w === 'me' ? 'قسط ' : 'استلام ') + x.p).slice(0, 30) }]; nx++; }
     payOpen = null; toast('اتسجلت الدفعة ✓'); save({ ...store, db, e, nx });
@@ -885,7 +916,7 @@ function render() {
   if (!loaded) { if (!$('.boot')) app.innerHTML = LOADER(LOADLINES[Math.floor(Math.random() * LOADLINES.length)]); return; }
   if (tab === 'log') logView(); else if (tab === 'debts') debtsView(); else if (tab === 'reports') reportsView(); else if (tab === 'wallets') walletsView(); else if (tab === 'admin' && isAdm) adminView(); else if (tab === 'settings' || tab.startsWith('setup')) settingsView(); else homeView();
 }
-window.addEventListener('hashchange', () => { tab = location.hash.replace('#', '') || 'home'; flash = ''; setMsg = ''; confirmImp = false; delId = null; edId = null; wst = { del: false, rst: false, undo: false }; payOpen = null; delDebt = null; if (sh) { sh = null; drawSheet(); } render(); scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { tab = location.hash.replace('#', '') || 'home'; flash = ''; setMsg = ''; confirmImp = false; delId = null; edId = null; wst = { del: false, rst: false, undo: false }; payOpen = null; delDebt = null; histOpen = null; hEdit = null; hDel = null; if (sh) { sh = null; drawSheet(); } render(); scrollTo(0, 0); });
 
 onAuthStateChanged(auth, (u) => {
   if (unsub) { unsub(); unsub = null; }
