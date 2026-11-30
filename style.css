@@ -206,3 +206,9 @@ input[type=range]{accent-color:var(--teal)}
 .debt .t2{cursor:pointer}
 .dbody[hidden],#dform[hidden]{display:none}
 .debt:not(.open) .t2::after{content:"";}
+.subhead{display:flex;justify-content:space-between;align-items:baseline;margin:6px 2px 8px;padding-top:6px;border-top:1px solid var(--bd)}
+.subhead small{color:var(--ink2)}
+.subgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.subgrid .sbtn{display:flex;align-items:center;gap:8px;min-height:46px;padding:8px 12px;border:1px solid var(--bd);background:var(--card);color:var(--ink);border-radius:12px;font:inherit;font-size:14px;text-align:start}
+.subgrid .sbtn.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.subgrid .snew{border-style:dashed;color:var(--ink2)}
