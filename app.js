@@ -394,12 +394,16 @@ function openSheet() { if (!access().ok) { toast(BLOCKMSG); return; } let lc = '
   sh = { kind: 'o', cat: lc, goal: 0, yest: false, amt: '', note: '', sub: 0, adding: false, nl: '', ng: '' }; drawSheet(); setTimeout(() => { const a = $('#samt'); if (a) a.focus(); }, 60); }
 function closeSheet() { sh = null; drawSheet(); }
 function keepSheet() { if (!sh) return; const a = $('#samt'), n = $('#snote'); if (a) sh.amt = a.value; if (n) sh.note = n.value; }
-function subHtml() {
-  if (!sh || sh.kind !== 'o' || sh.cat === 'save') return '';
-  const bs = subList(sh.cat);
-  const chips = bs.map((b) => `<button type="button" class="sbtn ${b.i === sh.sub ? 'on' : ''}" data-sub="${b.i}">${ic(b.g || sh.cat)}<span>${esc(b.l)}</span></button>`).join('');
-  const add = sh.adding ? `<div class="subadd"><input id="snl" type="text" maxlength="20" autocomplete="off" placeholder="اسم الفرع (مثلا: إنترنت)" value="${esc(sh.nl)}"><div class="chips">${SUBIC.map((g) => `<button type="button" class="chip sic ${sh.ng === g ? 'on' : ''}" data-sg="${g}" aria-label="${g}">${ic(g)}</button>`).join('')}</div><div class="srow2"><button class="btn" id="sadd" type="button">أضف الفرع</button><button class="btn ghost" id="sacx" type="button">إلغاء</button></div></div>` : '';
-  return `<div class="subhead"><b>${esc(catLabel(sh.cat))}</b><small>اختار فرع (اختياري)</small></div><div class="subgrid">${chips}<button type="button" class="sbtn snew" id="snew">${ic('plus')}<span>فرع جديد</span></button></div>${add}`;
+function mdHtml() {
+  const cats = CATS.map((c) => `<button type="button" class="mdcat ${c.v === sh.cat ? 'on' : ''}" data-sc="${c.v}">${ic(c.v)}<span>${c.l}</span></button>`).join('');
+  let det = '';
+  if (sh.cat === 'save') det = '<div class="mdhint">ادخار بدون فروع. اختار الهدف تحت.</div>';
+  else {
+    const bs = subList(sh.cat);
+    det = `<div class="subhead"><b>${esc(catLabel(sh.cat))}</b><small>فرع (اختياري)</small></div>` + bs.map((b) => `<button type="button" class="sbtn ${b.i === sh.sub ? 'on' : ''}" data-sub="${b.i}">${ic(b.g || sh.cat)}<span>${esc(b.l)}</span></button>`).join('') + `<button type="button" class="sbtn snew" id="snew">${ic('plus')}<span>فرع جديد</span></button>`;
+  }
+  const add = sh.adding && sh.cat !== 'save' ? `<div class="subadd"><input id="snl" type="text" maxlength="20" autocomplete="off" placeholder="اسم الفرع (مثلا: إنترنت)" value="${esc(sh.nl)}"><div class="chips">${SUBIC.map((g) => `<button type="button" class="chip sic ${sh.ng === g ? 'on' : ''}" data-sg="${g}" aria-label="${g}">${ic(g)}</button>`).join('')}</div><div class="srow2"><button class="btn" id="sadd" type="button">أضف الفرع</button><button class="btn ghost" id="sacx" type="button">إلغاء</button></div></div>` : '';
+  return `<div class="md"><div class="mdc">${cats}</div><div class="mdb">${det}</div></div>${add}`;
 }
 function drawSheet() {
   const el = $('#sheet'); if (!el) return;
@@ -410,8 +414,7 @@ function drawSheet() {
   <div class="seg">${[['o', 'مصروف'], ['i', 'دخل']].map(([v, l]) => `<button type="button" class="${sh.kind === v ? 'on' : ''}" data-sk="${v}">${l}</button>`).join('')}</div>
   <div class="amtbox"><input id="samt" class="amt" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(sh.amt)}"><span>جنيه</span></div>
   <div class="chips qamt">${[10, 20, 50, 100, 200].map((v) => `<button type="button" class="chip ${String(sh.amt) === String(v) ? 'on' : ''}" data-qamt="${v}">${v}</button>`).join('')}</div>
-  ${sh.kind === 'o' ? `<div class="cgrid">${CATS.map((c) => `<button type="button" class="cbtn ${c.v === sh.cat ? 'on' : ''}" data-sc="${c.v}">${ic(c.v)}<span>${c.l}</span></button>`).join('')}</div>` : ''}
-  ${subHtml()}
+  ${sh.kind === 'o' ? mdHtml() : ''}
   ${goalChips}
   <input id="snote" type="text" maxlength="30" autocomplete="off" placeholder="ملاحظة (اختياري)" value="${esc(sh.note)}">
   <div class="chips" style="margin-top:10px"><button type="button" class="chip ${sh.yest ? '' : 'on'}" data-sd="0">النهارده</button><button type="button" class="chip ${sh.yest ? 'on' : ''}" data-sd="1">امبارح</button></div>
@@ -1052,4 +1055,4 @@ onAuthStateChanged(auth, (u) => {
   const go = () => { document.removeEventListener('pointerup', go, true); if (user && Notification.permission === 'default') pushOn(); };
   document.addEventListener('pointerup', go, true);
 });
-// v31
+// v32
