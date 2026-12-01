@@ -26,7 +26,16 @@ function events(u, cfg, sub, pd, t, w) {
     else if (pct >= 80) out.push({ id: 'b-' + t.m + '-' + c + '-80' + sx, w: w.id, title: ttl('قربت تخلّص الميزانية'), body: CAT[c] + ': صرفت ' + fmt(sp) + ' من ' + fmt(lim) + ' (' + Math.round(pct) + '٪)', url: URL_BASE + '#home' });
   }
   if (on.c && t.h >= 9 && Array.isArray(u.rc)) for (const r of u.rc) if (+r.d === t.d && !(r.sm && r.sm > t.m)) out.push({ id: 'c-' + t.m + '-' + r.i + sx, w: w.id, title: ttl('مصروف ثابت النهارده'), body: (r.n || CAT[r.c] || 'مصروف') + ': ' + fmt(+r.a) + ' (يوم ' + r.d + ' من الشهر)', url: URL_BASE + '#settings' });
-  if (w.sub && on.t && cfg && cfg.sub === true && sub) {
+  if (w.id === 'main' && on.d !== 0 && t.h >= 9 && Array.isArray(u.db)) for (const x of u.db) {
+ if (!x || !(+x.mo > 0) || !(+x.dd > 0)) continue;
+ const rem = (+x.t || 0) - (Array.isArray(x.py) ? x.py : []).reduce((s, y) => s + (+y.a || 0), 0);
+ if (rem <= 0 || (Array.isArray(x.py) ? x.py : []).some((y) => y.m === t.m)) continue;
+ const d = Math.min(28, +x.dd) - t.d, me = x.w === 'me', nm = String(x.n || x.p || 'قسط'), body = nm + ' · ' + fmt(Math.min(+x.mo, rem)), k = '-' + x.i + '-' + t.m + sx;
+ if (d === 0) out.push({ id: 'due' + k, w: w.id, title: me ? 'النهارده ميعاد قسط' : 'النهارده ميعاد تستلم قسط', body, url: URL_BASE + '#debts' });
+ else if (d > 0 && d <= 3) out.push({ id: 'soon' + k, w: w.id, title: (me ? 'قبل القسط بـ' : 'قبل ميعاد استلام القسط بـ') + d + ' أيام', body, url: URL_BASE + '#debts' });
+ else if (d < 0) out.push({ id: 'late' + k, w: w.id, title: me ? 'فات ميعاد قسط' : 'فات ميعاد استلام قسط', body, url: URL_BASE + '#debts' });
+ }
+ if (w.sub && on.t && cfg && cfg.sub === true && sub) {
     const now = Date.now();
     if (sub.plan === 'trial') {
       const end = tms(sub.start) + ((+cfg.trial || 14) + (+sub.ext || 0)) * DAY, left = Math.ceil((end - now) / DAY), k = tms(sub.start);
