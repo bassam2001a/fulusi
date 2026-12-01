@@ -1429,6 +1429,16 @@ function ntAlerts() {
     else if (d > 0 && d <= 3) add({ id: 'soon-' + x.i + '-' + THIS, t: 'قبل القسط بـ' + d + ' أيام', b: nm + ' · ' + money, act: 'pay', i: x.i });
     else if (d < 0) add({ id: 'late-' + x.i + '-' + THIS, t: 'فات ميعاد قسط', b: nm + ' · ' + money + ' · فات ' + Math.abs(d) + ' يوم', act: 'pay', i: x.i });
   }
+  { const ld = new Date(t0.getFullYear(), t0.getMonth() + 1, 0).getDate(), dn = t0.getDate(), left = ld - dn;
+    for (const x of store.db) {
+      if (x.dd) continue;
+      const rem = (+x.t || 0) - (x.py || []).reduce((s2, y) => s2 + (+y.a || 0), 0);
+      if (rem <= 0 || (x.py || []).some((y) => y.m === THIS)) continue;
+      const nm = String(x.n || x.p || 'بند'), money = fmt(x.mo ? Math.min(+x.mo, rem) : rem), mine = x.w === 'me';
+      if (dn <= 3) add({ id: 'ms-' + x.i + '-' + THIS, t: mine ? 'أول الشهر: عليك دفع' : 'أول الشهر: ليك فلوس', b: nm + ' · ' + money + ' · لسه ما اتسجلش الشهر ده', act: 'pay', i: x.i });
+      else if (left <= 3) add({ id: 'me-' + x.i + '-' + THIS, t: mine ? 'الشهر بيخلص: عليك دفع' : 'الشهر بيخلص: ليك فلوس', b: nm + ' · ' + money + ' · فاضل ' + (left === 0 ? 'النهارده' : left + ' أيام') + ' ولسه ما اتسجلش', act: 'pay', i: x.i });
+    }
+  }
   for (const w of wlAvail().slice(0, 2)) add({ id: 'wl-' + w.i + '-' + THIS, t: 'تقدر تشتري ' + String(w.n || ''), b: 'معاك ' + fmt(wlMoney()) + ' وسعره ' + fmt(w.a), act: 'buy', i: w.i });
   const seen = ntSeen();
   for (const m of memOwn) {
