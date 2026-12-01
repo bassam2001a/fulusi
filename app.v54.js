@@ -18,7 +18,7 @@ try { db = initializeFirestore(fb, { localCache: persistentLocalCache(), experim
 const CATS = [
   { v: 'food', l: 'أكل وشرب', b: 'need' }, { v: 'move', l: 'مواصلات', b: 'need' },
   { v: 'bills', l: 'فواتير واشتراكات', b: 'need' }, { v: 'study', l: 'تعليم وكورسات', b: 'need' },
-  { v: 'home', l: 'مصاريف المنزل', b: 'need' }, { v: 'pers', l: 'مصاريف شخصية', b: 'want' }, { v: 'fun', l: 'ترفيه', b: 'want' }, { v: 'other', l: 'أخرى', b: 'want' }, { v: 'save', l: 'ادخار', b: 'save' }
+  { v: 'home', l: 'مصاريف المنزل', b: 'need' }, { v: 'pers', l: 'مصاريف شخصية', b: 'want' }, { v: 'fun', l: 'ترفيه', b: 'want' }, { v: 'other', l: 'أخرى', b: 'want' }, { v: 'save', l: 'ادخار', b: 'save' }, { v: 'jam', l: 'جمعيات', b: 'need' }
 ];
 const N0 = CATS.length;
 const syncCats = () => { CATS.length = N0; ((store && store.cc) || []).forEach((c) => CATS.push({ v: c.v, l: c.l, b: c.b })); };
@@ -365,6 +365,7 @@ const IC = {
   bills: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
   study: '<path d="M4 19V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2"/><path d="M4 19a2 2 0 0 0 2 2h13"/>',
   fun: '<path d="M12 2l3 7 7 .5-5 5 1.5 7.5-6.5-4-6.5 4L7 14.5l-5-5L9 9z"/>',
+  jam: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M15 15a5 5 0 0 1 6 5"/>',
   other: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
   save: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',
   wifi: '<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/>',
@@ -556,6 +557,7 @@ const KW = {
   study: 'كورس كورسات تعليم مدرسه جامعه كتب كتاب دروس درس دراسه سنتر مذاكره دراسيه امتحان امتحانات شهاده اكاديميه ملزمه ملازم طباعه برنت دبلومه ماجستير محاضره محاضرات مدرس',
   fun: 'سينما ترفيه لعب العاب خروجه فسحه نتفليكس كافيه بلايستيشن رحله هدايا هديه مسرح حفله فرح عزومه كوره ماتش بلاي بابجي ببجي لعبه جيمز نادي سهره شيشه بولينج ملاهي مول بحر مصيف اجازه فيلم',
   home: 'بيت منزل صيانه سباك سباكه نجار نضافه منظفات ادوات مطبخ عفش دهان كهربائي تنظيف خدامه شغاله بوتجاز ثلاجه غساله سجاد ستاير مفروشات مكنسه لمبه قفل بواب',
+  jam: 'جمعيه جمعيات',
   pers: 'حلاقه حلاق لبس هدوم ملابس جيم عطر كوافير جزمه حذاء نضاره دوا دواء ادويه دكتور صيدليه علاج كشف تحاليل تحليل اشعه مستشفي عياده فيتامين فيتامينات مكياج شنطه ساعه قصه صالون اسنان تقويم بدله قميص بنطلون تيشرت فستان حجاب',
 };
 const IN_KW = 'استلمت قبضت جالي دخل مرتب مرتبي راتب اتحول كسبت زياده بونص حافز عيديه استلام قبض'.split(' ').map(nrm);
@@ -652,7 +654,7 @@ const roHtml = (s) => {
   <p class="sub" style="font-size:12px">المرحّل = مجموع (دخل − مصروف − ادخار) للشهور اللي قبل، والشهور اللي فيها حركات بس. بيتحدّث لوحده لو عدّلت أو نقلت حركة قديمة. تقدر توقفه من «إعدادات».</p></details>`;
 };
 const gmMiss = (g) => { const tag = gmInfo(g).tag; return gmKeys(g).filter((k) => k < THIS && !store.e.some((x) => x.m === k && x.n === tag && x.k === 'o')); };
-const gmRetro = (g, nx) => { const tag = gmInfo(g).tag; return gmMiss(g).map((k, j) => ({ i: nx + j, m: k, d: Math.min(dimOf(k), gmDay(g) || (g.sd && k === g.s ? +g.sd.slice(8, 10) : 1)), k: 'o', c: 'other', a: g.a, n: tag, nt: 'بأثر رجعي', gi: g.i })); };
+const gmRetro = (g, nx) => { const tag = gmInfo(g).tag; return gmMiss(g).map((k, j) => ({ i: nx + j, m: k, d: Math.min(dimOf(k), gmDay(g) || (g.sd && k === g.s ? +g.sd.slice(8, 10) : 1)), k: 'o', c: 'jam', a: g.a, n: tag, nt: 'بأثر رجعي', gi: g.i })); };
 const gmOwn = (g) => { const tp = gmInfo(g).tag, tr = ('قبض ' + g.n).slice(0, 30), uniq = store.gm.filter((y) => gmInfo(y).tag === tp || ('قبض ' + y.n).slice(0, 30) === tr).length === 1; return store.e.filter((x) => x.gi === g.i || (!x.gi && uniq && ((x.n === tp && x.k === 'o') || (x.n === tr && x.k === 'i')))); };
 const gmBal = (e) => { const pv = store; store = { ...store, e: [...store.e, e] }; try { return stats(THIS).left; } finally { store = pv; } };
 const isGmE = (x) => store.gm.some((g) => x.n === ('جمعية: ' + g.n).slice(0, 30) || x.n === ('قبض ' + g.n).slice(0, 30));
@@ -818,11 +820,11 @@ function bindGm() {
   document.querySelectorAll('[data-gfd]').forEach((b) => b.onclick = () => { gfKeep(); gmForm.date = dOff(+b.dataset.gfd); render(); });
   if ($('#gfd')) $('#gfd').onchange = () => { gfKeep(); render(); };
   if ($('#gfx')) $('#gfx').onclick = () => { gmForm = null; render(); };
-  if ($('#gfs')) $('#gfs').onclick = () => { gfKeep(); const f = gmForm, g = store.gm.find((x) => x.i === f.i); if (!g) { gmForm = null; return render(); } const a = num(f.a); if (!a) { f.err = 'اكتب مبلغ صحيح.'; return render(); } if (!dparse(f.date)) { f.err = 'اكتب تاريخ صحيح.'; return render(); } const m = f.date.slice(0, 7), tag = gmInfo(g).tag; if (f.k === 'p' && store.e.some((x) => x.m === m && x.n === tag && x.k === 'o')) { f.err = 'القسط ده متسجل قبل كده في شهر ' + mname(m) + '. عدّله من سجل الدفع.'; return render(); } const e = f.k === 'p' ? { i: store.nx, m, d: +f.date.slice(8, 10), k: 'o', c: CATS.some((x) => x.v === f.c && x.v !== 'save') ? f.c : 'other', a, n: tag } : { i: store.nx, m, d: +f.date.slice(8, 10), k: 'i', c: (store.ic || []).some((x) => x.v === f.c) ? f.c : 'in', a, n: ('قبض ' + g.n).slice(0, 30) }; const nt = (f.note || '').trim().slice(0, 30); if (nt) e.nt = nt; e.gi = g.i; gmForm = null; toast((f.k === 'p' ? 'اتسجل الدفع ✓' : 'اتسجل القبض ✓') + ' · المتبقي ' + fmt(gmBal(e))); save({ ...store, e: [...store.e, e], nx: store.nx + 1 }); };
+  if ($('#gfs')) $('#gfs').onclick = () => { gfKeep(); const f = gmForm, g = store.gm.find((x) => x.i === f.i); if (!g) { gmForm = null; return render(); } const a = num(f.a); if (!a) { f.err = 'اكتب مبلغ صحيح.'; return render(); } if (!dparse(f.date)) { f.err = 'اكتب تاريخ صحيح.'; return render(); } const m = f.date.slice(0, 7), tag = gmInfo(g).tag; if (f.k === 'p' && store.e.some((x) => x.m === m && x.n === tag && x.k === 'o')) { f.err = 'القسط ده متسجل قبل كده في شهر ' + mname(m) + '. عدّله من سجل الدفع.'; return render(); } const e = f.k === 'p' ? { i: store.nx, m, d: +f.date.slice(8, 10), k: 'o', c: CATS.some((x) => x.v === f.c && x.v !== 'save') ? f.c : 'jam', a, n: tag } : { i: store.nx, m, d: +f.date.slice(8, 10), k: 'i', c: (store.ic || []).some((x) => x.v === f.c) ? f.c : 'in', a, n: ('قبض ' + g.n).slice(0, 30) }; const nt = (f.note || '').trim().slice(0, 30); if (nt) e.nt = nt; e.gi = g.i; gmForm = null; toast((f.k === 'p' ? 'اتسجل الدفع ✓' : 'اتسجل القبض ✓') + ' · المتبقي ' + fmt(gmBal(e))); save({ ...store, e: [...store.e, e], nx: store.nx + 1 }); };
   document.querySelectorAll('[data-gmlogt]').forEach((b) => b.onclick = () => { const i = +b.dataset.gmlogt; gmOpen[i] = !gmOpen[i]; gmEdit = null; render(); });
   document.querySelectorAll('[data-gmdd]').forEach((b) => b.onchange = () => { const i = +b.dataset.gmdd, v = +b.value || 0; save({ ...store, gm: store.gm.map((g) => g.i === i ? { ...g, dd: v } : g) }); });
   const gmFind = (key) => { const [gi, k] = key.split(':'), g = store.gm.find((x) => x.i === +gi); return g && gmKeys(g).includes(k) ? { g, k, tag: gmInfo(g).tag } : null; };
-  document.querySelectorAll('[data-gmlog]').forEach((b) => b.onclick = () => { const r = gmFind(b.dataset.gmlog); if (!r || r.k > THIS || store.e.some((x) => x.m === r.k && x.n === r.tag && x.k === 'o')) return; const e = { i: store.nx, m: r.k, d: Math.min(dimOf(r.k), gmDay(r.g) || (r.k === THIS ? now.getDate() : 1)), k: 'o', c: 'other', a: r.g.a, n: r.tag, gi: r.g.i }; toast('اتسجل ✓'); save({ ...store, e: [...store.e, e], nx: store.nx + 1 }); });
+  document.querySelectorAll('[data-gmlog]').forEach((b) => b.onclick = () => { const r = gmFind(b.dataset.gmlog); if (!r || r.k > THIS || store.e.some((x) => x.m === r.k && x.n === r.tag && x.k === 'o')) return; const e = { i: store.nx, m: r.k, d: Math.min(dimOf(r.k), gmDay(r.g) || (r.k === THIS ? now.getDate() : 1)), k: 'o', c: 'jam', a: r.g.a, n: r.tag, gi: r.g.i }; toast('اتسجل ✓'); save({ ...store, e: [...store.e, e], nx: store.nx + 1 }); });
   document.querySelectorAll('[data-gmedit]').forEach((b) => b.onclick = () => { gmEdit = b.dataset.gmedit; render(); });
   document.querySelectorAll('[data-gmec]').forEach((b) => b.onclick = () => { gmEdit = null; render(); });
   document.querySelectorAll('[data-gmes]').forEach((b) => b.onclick = () => { const r = gmFind(b.dataset.gmes); if (!r) return; const a = num($('#gmea').value), d = parseInt(digits($('#gmeday').value), 10); if (!a || !(d >= 1 && d <= dimOf(r.k))) { toast('اكتب مبلغ ويوم صح'); return; } const en = store.e.find((x) => x.m === r.k && x.n === r.tag && x.k === 'o'); if (!en) return; gmEdit = null; toast('اتعدل ✓'); const nt = ($('#gmen') ? $('#gmen').value.trim().slice(0, 30) : ''); save({ ...store, e: store.e.map((x) => { if (x !== en) return x; const y = { ...x, a, d }; if (nt) y.nt = nt; else delete y.nt; return y; }) }); });
