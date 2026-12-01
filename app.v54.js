@@ -404,7 +404,7 @@ try { const t0 = localStorage.getItem('fulusi.th'); if (t0) document.documentEle
 /* ---- quick-add sheet ---- */
 let sh = null;
 function openSheet() { if (!access().ok) { toast(BLOCKMSG); return; } let lc = 'food'; try { const v = localStorage.getItem('fulusi.lc'); if (CATS.some((c) => c.v === v)) lc = v; } catch (e) {}
-  sh = { kind: 'o', cat: lc, goal: 0, date: ymd(new Date()),  amt: '', note: '', sub: 0, adding: false, nl: '', ng: '' }; drawSheet(); setTimeout(() => { const a = $('#samt'); if (a) a.focus(); }, 60); }
+  sh = { kind: 'o', auto: true, cat: lc, goal: 0, date: ymd(new Date()),  amt: '', note: '', sub: 0, adding: false, nl: '', ng: '' }; drawSheet(); setTimeout(() => { const a = $('#samt'); if (a) a.focus(); }, 60); }
 function closeSheet() { sh = null; drawSheet(); }
 function keepSheet() { if (!sh) return; const a = $('#samt'), n = $('#snote'), dt = $('#sdate'); if (a) sh.amt = a.value; if (n) sh.note = n.value; if (dt && /^\d{4}-\d{2}-\d{2}$/.test(dt.value)) sh.date = dt.value; }
 const dOff = (k) => ymd(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - k));
@@ -450,14 +450,16 @@ function drawSheet() {
   <div class="chips qamt">${[10, 20, 50, 100, 200].map((v) => `<button type="button" class="chip ${String(sh.amt) === String(v) ? 'on' : ''}" data-qamt="${v}">${v}</button>`).join('')}</div>
   ${sh.kind === 'o' ? mdHtml() : incHtml()}
   ${goalChips}
-  <input id="snote" type="text" maxlength="30" autocomplete="off" placeholder="ملاحظة (اختياري)" value="${esc(sh.note)}">
+  <input id="snote" type="text" maxlength="30" autocomplete="off" placeholder="${sh.kind === 'o' ? 'اسم المصروف (مثلا: غاز) والتصنيف يتحدد لوحده' : 'ملاحظة (اختياري)'}" value="${esc(sh.note)}">
+  ${sh.kind === 'o' && sh.cat !== 'save' ? `<p class="sub" style="font-size:13px;margin:4px 0">${sh.auto ? 'التصنيف بيتحدد لوحده من الاسم. تقدر تغيّره لو عايز.' : 'التصنيف اللي اخترته.'}</p>` : ''}
   <div class="chips" style="margin-top:10px"><button type="button" class="chip ${sh.date === dOff(0) ? 'on' : ''}" data-sd="0">النهارده</button><button type="button" class="chip ${sh.date === dOff(1) ? 'on' : ''}" data-sd="1">امبارح</button></div><label for="sdate" class="sub" style="font-size:13px">تاريخ الحركة</label><input id="sdate" type="date" min="2020-01-01" max="${new Date().getFullYear() + 1}-12-31" value="${esc(sh.date)}">
   <button class="btn big2" id="ssave" type="button">سجّل ${sh.kind === 'i' ? 'الدخل' : sh.cat === 'save' ? 'الادخار' : 'المصروف'}</button>
   <div class="srow">${sh.kind === 'o' && sh.cat !== 'save' ? '<button class="btn ghost" id="sqk" type="button">احفظه كزر سريع</button>' : '<span></span>'}<button class="btn ghost" id="sx" type="button">إلغاء</button></div>
   <p class="msg bad" id="smsg2"></p></div>`;
   $('#scrim').onclick = closeSheet; $('#sx').onclick = closeSheet;
   document.querySelectorAll('[data-sk]').forEach((b) => b.onclick = () => { keepSheet(); sh.kind = b.dataset.sk; drawSheet(); });
-  document.querySelectorAll('[data-sc]').forEach((b) => b.onclick = () => { keepSheet(); sh.cat = b.dataset.sc; sh.sub = 0; sh.adding = false; drawSheet(); });
+  document.querySelectorAll('[data-sc]').forEach((b) => b.onclick = () => { keepSheet(); sh.cat = b.dataset.sc; sh.auto = false; sh.sub = 0; sh.adding = false; drawSheet(); });
+  const sn2 = $('#snote'); if (sn2) sn2.addEventListener('input', () => { if (!sh || !sh.auto || sh.kind !== 'o' || sh.cat === 'save') return; const g = guessCat(sn2.value); if (g && g !== sh.cat) { const v = sn2.value, c0 = sn2.selectionStart; keepSheet(); sh.cat = g; sh.sub = 0; drawSheet(); const n = $('#snote'); if (n) { n.focus(); try { n.setSelectionRange(c0, c0); } catch (e) {} } } });
   document.querySelectorAll('[data-sub]').forEach((b) => b.onclick = () => { keepSheet(); const v = +b.dataset.sub; sh.sub = sh.sub === v ? 0 : v; drawSheet(); });
   const sn = $('#snew'); if (sn) sn.onclick = () => { keepSheet(); sh.adding = true; drawSheet(); setTimeout(() => { const i = $('#snl'); if (i) i.focus(); }, 60); };
   document.querySelectorAll('[data-isrc]').forEach((b) => b.onclick = () => { keepSheet(); sh.isrc = sh.isrc === b.dataset.isrc ? '' : b.dataset.isrc; drawSheet(); });
@@ -477,7 +479,8 @@ function drawSheet() {
   const q = $('#sqk'); if (q) q.onclick = () => { keepSheet(); const a = num(sh.amt), n = sh.note.trim().slice(0, 20); if (!a || !n) { $('#smsg2').textContent = 'اكتب المبلغ واسم في الملاحظة الأول.'; return; } const c = sh.cat; sh = null; drawSheet(); toast('اتحفظ زر سريع: ' + n); save({ ...store, qk: [...store.qk, { i: nid(store.qk), l: n, c, a }] }); };
   $('#sdate').onchange = () => { keepSheet(); drawSheet(); };
   $('#ssave').onclick = () => {
-    keepSheet(); refreshClock(); const a = num(sh.amt); if (!a) { $('#smsg2').textContent = 'اكتب مبلغ أكبر من صفر.'; return; }
+    keepSheet(); if (sh.kind === 'o' && sh.auto && sh.cat !== 'save') { const g = guessCat(sh.note); if (g) sh.cat = g; }
+    refreshClock(); const a = num(sh.amt); if (!a) { $('#smsg2').textContent = 'اكتب مبلغ أكبر من صفر.'; return; }
     if (!dparse(sh.date)) { $('#smsg2').textContent = 'اكتب تاريخ صحيح.'; return; } const m = sh.date.slice(0, 7), d = +sh.date.slice(8, 10);
     const e = { i: store.nx, m, d, k: sh.kind, c: sh.kind === 'i' ? ((store.ic || []).some((i) => i.v === sh.isrc) ? sh.isrc : 'in') : sh.cat, a, n: sh.note.trim().slice(0, 30) };
     if (sh.kind === 'o' && sh.cat !== 'save' && sh.sub && subList(sh.cat).some((b) => b.i === sh.sub)) e.s = sh.sub;
@@ -547,13 +550,13 @@ function bindMonth() { document.querySelectorAll('[data-chips=month] .chip').for
 /* ---------- quick text entry ---------- */
 const nrm = (t) => digits(String(t)).replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ًٌٍَُِّْ]/g, '').trim();
 const KW = {
-  food: 'اكل اكلت غدا فطار عشا قهوه شاي مطعم سوبر ماركت بقاله عصير ساندوتش وجبه طلبات شاورما كشري فول طعميه بيتزا حلويات خضار فاكهه لحمه فراخ',
-  move: 'مواصلات موصلات مواصله مواصلت تاكسي اوبر مترو ميكروباص بنزين بنزينه ركوب توك كريم اتوبيس باص موتوسيكل سواق اجره',
-  bills: 'فاتوره فواتير كهرباء نت انترنت ايجار غاز مياه ميه موبايل رصيد اشتراك تليفون شحن واي فاي قسط',
-  study: 'كورس تعليم مدرسه جامعه كتب كتاب دروس درس دراسه سنتر مذاكره',
-  fun: 'سينما ترفيه لعب العاب خروجه فسحه نتفليكس كافيه بلايستيشن رحله هدايا هديه',
-  home: 'بيت منزل صيانه سباك سباكه نجار نضافه منظفات ادوات مطبخ عفش دهان',
-  pers: 'حلاقه حلاق لبس هدوم ملابس جيم عطر كوافير جزمه حذاء نضاره دوا دكتور صيدليه',
+  food: 'اكل اكلت غدا غداء فطار فطور عشا عشاء قهوه شاي مطعم سوبر ماركت هايبر بقاله بقال عصير ساندوتش سندوتش وجبه وجبات طلبات شاورما كشري فول طعميه فلافل بيتزا برجر حلويات خضار خضروات فاكهه لحمه لحم فراخ دجاج سمك ارز مكرونه زيت سكر لبن جبنه جبن عيش خبز بيض شيبسي بسكوت شيكولاته ايسكريم مشروب مشروبات بيبسي كولا دليفري كفته كباب فطيره عسل نسكافيه كابتشينو تمر مكسرات فسيخ رمضان سحور',
+  move: 'مواصلات موصلات مواصله مواصلت تاكسي اوبر مترو ميكروباص بنزين بنزينه سولار ركوب توك توكتوك كريم اتوبيس باص موتوسيكل سواق اجره تذكره تذاكر قطر قطار طياره ملاكي جراج ركنه ديزل عربيه ميكانيكي كاوتش بنشر سكوتر ديدي انديرايف انديرايف',
+  bills: 'فاتوره فواتير كهرباء كهربا نت انترنت ايجار غاز مياه ميه موبايل رصيد اشتراك اشتراكات تليفون شحن واي فاي قسط وي فودافون اورنج اتصالات باقه يوتيوب سبوتيفاي انغامي ضريبه غرامه رسوم تامين',
+  study: 'كورس كورسات تعليم مدرسه جامعه كتب كتاب دروس درس دراسه سنتر مذاكره دراسيه امتحان امتحانات شهاده اكاديميه ملزمه ملازم طباعه برنت دبلومه ماجستير محاضره محاضرات مدرس',
+  fun: 'سينما ترفيه لعب العاب خروجه فسحه نتفليكس كافيه بلايستيشن رحله هدايا هديه مسرح حفله فرح عزومه كوره ماتش بلاي بابجي ببجي لعبه جيمز نادي سهره شيشه بولينج ملاهي مول بحر مصيف اجازه فيلم',
+  home: 'بيت منزل صيانه سباك سباكه نجار نضافه منظفات ادوات مطبخ عفش دهان كهربائي تنظيف خدامه شغاله بوتجاز ثلاجه غساله سجاد ستاير مفروشات مكنسه لمبه قفل بواب',
+  pers: 'حلاقه حلاق لبس هدوم ملابس جيم عطر كوافير جزمه حذاء نضاره دوا دواء ادويه دكتور صيدليه علاج كشف تحاليل تحليل اشعه مستشفي عياده فيتامين فيتامينات مكياج شنطه ساعه قصه صالون اسنان تقويم بدله قميص بنطلون تيشرت فستان حجاب',
 };
 const IN_KW = 'استلمت قبضت جالي دخل مرتب مرتبي راتب اتحول كسبت زياده بونص حافز عيديه استلام قبض'.split(' ').map(nrm);
 const IN_KW2 = 'عموله ارباح ربح استرداد مرتجع فريلانس مكافاه'.split(' ');
@@ -573,7 +576,7 @@ function parseQuick(raw) {
   else if (words.some((w) => SAVE_KW.includes(w))) cat = 'save';
   else for (const c of Object.keys(KW)) { const ks = KW[c].split(' '); const h = words.find((w) => ks.includes(w.replace(/^(ال|ب|ل)/, '')) || ks.includes(w)); if (h) { cat = c; hit = h; break; } }
   if (kind === 'o' && cat === 'bills' && words.some((w) => /^(ال|ل|ب)?(بيت|منزل)$/.test(w))) cat = 'home';
-  if (kind === 'o' && cat === 'other' && !hit) { const near = (a, b) => { if (a.length < 4 || b.length < 4 || Math.abs(a.length - b.length) > 1) return false; let i = 0; while (i < a.length && a[i] === b[i]) i++; const x = a.slice(i), y = b.slice(i); return x.slice(1) === y || x === y.slice(1) || x.slice(1) === y.slice(1); }; outer: for (const c of Object.keys(KW)) { const ks = KW[c].split(' '); for (const w of words) { const w2 = w.replace(/^(ال|ب|ل)/, ''); if (ks.some((k) => near(k, w2) || near(k, w))) { cat = c; hit = w; break outer; } } } }
+  if (kind === 'o' && cat === 'other' && !hit) { const near = (a, b) => { if (a.length < 4 || b.length < 4 || Math.abs(a.length - b.length) > 1) return false; let i = 0; while (i < a.length && a[i] === b[i]) i++; const x = a.slice(i), y = b.slice(i); return x.slice(1) === y || x === y.slice(1) || x.slice(1) === y.slice(1); }; outer: for (const c of Object.keys(KW)) { const ks = KW[c].split(' '); for (const w of words) { const w2 = w.replace(/^(ال|ب|ل)/, ''); if (ks.some((k) => near(k, w2) || near(k, w) || (k.length >= 3 && w2.length > k.length && w2.startsWith(k)))) { cat = c; hit = w; break outer; } } } }
   if (typeof qForce !== 'undefined' && qForce && kind === 'o') { cat = qForce; hit = qForce; }
   const skip = new Set(['صرفت', 'دفعت', 'جبت', 'اشتريت', 'على', 'في', 'ب', 'جنيه', 'ج', 'جنيها', 'لل', 'من', 'ال', 'مصروف', 'مبلغ', ...IN_KW, ...IN_KW2, ...INSRC.flatMap(([k]) => k), ...SAVE_KW].map(nrm));
   const src = kind === 'i' ? (INSRC.find(([ks]) => words.some((w) => ks.includes(w))) || [0, ''])[1] : '';
@@ -581,6 +584,7 @@ function parseQuick(raw) {
   if (src) note = (src + (note && note !== src ? ' ' + note : '')).slice(0, 30);
   return { h: !!hit, kind, cat: kind === 'i' ? 'in' : cat, amt, note: kind === 'o' && note === nrm(catLabel(cat)) ? '' : note };
 }
+function guessCat(text) { const t = String(text || '').trim(); if (!t) return ''; const p = parseQuick('1 ' + t); return p && !p.err && p.kind === 'o' && p.h && p.cat && p.cat !== 'save' && p.cat !== 'other' ? p.cat : ''; }
 function qPrev() {
   const el = $('#qprev'), q = $('#qin'); if (!el || !q) return;
   const raw = q.value.trim(); if (!raw) { el.innerHTML = ''; return; }
