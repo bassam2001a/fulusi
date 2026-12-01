@@ -1,6 +1,7 @@
 const C = 'fulusi-v9test';
 self.addEventListener('install', (e) => { self.skipWaiting(); });
-self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== C).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
+const OLD = ['fulusi-v1', 'fulusi-v2', 'fulusi-v3', 'fulusi-v4', 'fulusi-v5', 'fulusi-v6', 'fulusi-v7', 'fulusi-v8'];
+self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => OLD.includes(k)).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 let SIM = false; caches.has('fulusi-sim').then((v) => { SIM = v; });
 const EXT = ['www.gstatic.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 self.addEventListener('fetch', (e) => {
