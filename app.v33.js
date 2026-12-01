@@ -77,7 +77,7 @@ function clean(p) {
   s.inc = Math.max(0, +p.inc || 0); s.gn = String(p.gn || '').slice(0, 40); s.gt = Math.max(0, +p.gt || 0);
   s.np = Math.min(90, Math.max(10, +p.np || 50)); s.sp = Math.min(60, Math.max(0, +p.sp || 20));
   s.e = (Array.isArray(p.e) ? p.e : []).filter((x) => x && typeof x.a === 'number' && typeof x.m === 'string' && (x.k === 'o' || x.k === 'i'))
-    .map((x) => { const o = { i: +x.i || 0, m: x.m, d: +x.d || 1, k: x.k, c: String(x.c), a: x.a, n: String(x.n || '').slice(0, 30) }; if (x.r) o.r = +x.r; if (x.g) o.g = +x.g; if (+x.s > 0) o.s = +x.s; return o; });
+    .map((x) => { const o = { i: +x.i || 0, m: x.m, d: +x.d || 1, k: x.k, c: String(x.c), a: x.a, n: String(x.n || '').slice(0, 30) }; if (x.r) o.r = +x.r; if (x.g) o.g = +x.g; if (+x.s > 0) o.s = +x.s; if (+x.src > 0) o.src = +x.src; return o; });
   const okc = (c) => CATS.some((x) => x.v === c);
   if (p.bg && typeof p.bg === 'object') for (const c of Object.keys(p.bg)) if (okc(c) && c !== 'save' && +p.bg[c] > 0) s.bg[c] = +p.bg[c];
   s.rc = (Array.isArray(p.rc) ? p.rc : []).filter((x) => x && okc(x.c) && +x.a > 0).map((x) => ({ i: +x.i || 0, c: x.c, a: +x.a, n: String(x.n || '').slice(0, 30), d: Math.min(28, Math.max(1, +x.d || 1)), sm: String(x.sm || '') }));
@@ -737,7 +737,7 @@ const hasData = (d) => d.e.length || d.rc.length || d.gl.length || d.db.length |
 function doRestore(mode, p) {
   const snap = clean(p.d), cur = store, key = rbKey(), had = hasData(cur); let next = snap;
   let mergeConf = 0;
-  if (mode === 'merge') { const sig = (x) => [x.i, x.m, x.d, x.a, x.k, x.c, x.n || '', x.r || '', x.g || '', x.s || ''].join('|'); const seen = new Set(snap.e.map(sig)); const used = new Set(snap.e.map((x) => x.i)); let nx = Math.max(snap.nx, ...snap.e.map((x) => +x.i + 1), ...cur.e.map((x) => +x.i + 1)); const add = []; for (const x of cur.e) { if (seen.has(sig(x))) continue; if (snap.e.some((y) => y.i === x.i && y.m === x.m)) mergeConf++; const id = used.has(x.i) ? nx++ : x.i; used.add(id); add.push({ ...x, i: id }); } next = { ...snap, e: [...snap.e, ...add], nx }; }
+  if (mode === 'merge') { const sig = (x) => [(x.src || x.i), x.m, x.d, x.a, x.k, x.c, x.n || '', x.r || '', x.g || '', x.s || ''].join('|'); const seen = new Set(snap.e.map(sig)); const used = new Set(snap.e.map((x) => x.i)); let nx = Math.max(snap.nx, ...snap.e.map((x) => +x.i + 1), ...cur.e.map((x) => +x.i + 1)); const add = []; for (const x of cur.e) { if (seen.has(sig(x))) continue; if (snap.e.some((y) => y.i === x.i && y.m === x.m)) mergeConf++; const clash = used.has(x.i); const id = clash ? nx++ : x.i; used.add(id); add.push(clash ? { ...x, i: id, src: x.src || x.i } : { ...x, i: id }); } next = { ...snap, e: [...snap.e, ...add], nx }; }
   wst.undo = false; wmsg = mode === 'merge' ? ('اترجعت البيانات القديمة وضفنا عليها الحركات الجديدة ✓' + (mergeConf ? ' · فيه ' + mergeConf + ' حركة رقمها متكرر في النسخة القديمة بس تفاصيلها مختلفة — سيبتهم الاتنين عشان مفيش حذف، راجعهم في السجل.' : '')) : 'اترجعت البيانات القديمة ✓';
   save(next).then((ok) => { if (!ok) return; try { if (had) localStorage.setItem(key, JSON.stringify({ at: Date.now(), n: curName(), d: cur })); else localStorage.removeItem(key); } catch (e) {} });
 }
