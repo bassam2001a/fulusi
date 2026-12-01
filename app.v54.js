@@ -552,6 +552,8 @@ const KW = {
   bills: 'فاتوره فواتير كهرباء نت انترنت ايجار غاز مياه ميه موبايل رصيد اشتراك تليفون شحن واي فاي قسط',
   study: 'كورس تعليم مدرسه جامعه كتب كتاب دروس درس دراسه سنتر مذاكره',
   fun: 'سينما ترفيه لعب العاب خروجه فسحه نتفليكس كافيه بلايستيشن رحله هدايا هديه',
+  home: 'بيت منزل صيانه سباك سباكه نجار نضافه منظفات ادوات مطبخ عفش دهان',
+  pers: 'حلاقه حلاق لبس هدوم ملابس جيم عطر كوافير جزمه حذاء نضاره دوا دكتور صيدليه',
 };
 const IN_KW = 'استلمت قبضت جالي دخل مرتب مرتبي راتب اتحول كسبت زياده بونص حافز عيديه استلام قبض'.split(' ').map(nrm);
 const IN_KW2 = 'عموله ارباح ربح استرداد مرتجع فريلانس مكافاه'.split(' ');
@@ -570,6 +572,7 @@ function parseQuick(raw) {
   if (words.some((w) => IN_KW.includes(w) || IN_KW2.includes(w))) kind = 'i';
   else if (words.some((w) => SAVE_KW.includes(w))) cat = 'save';
   else for (const c of Object.keys(KW)) { const ks = KW[c].split(' '); const h = words.find((w) => ks.includes(w.replace(/^(ال|ب|ل)/, '')) || ks.includes(w)); if (h) { cat = c; hit = h; break; } }
+  if (kind === 'o' && cat === 'bills' && words.some((w) => /^(ال|ل|ب)?(بيت|منزل)$/.test(w))) cat = 'home';
   if (kind === 'o' && cat === 'other' && !hit) { const near = (a, b) => { if (a.length < 4 || b.length < 4 || Math.abs(a.length - b.length) > 1) return false; let i = 0; while (i < a.length && a[i] === b[i]) i++; const x = a.slice(i), y = b.slice(i); return x.slice(1) === y || x === y.slice(1) || x.slice(1) === y.slice(1); }; outer: for (const c of Object.keys(KW)) { const ks = KW[c].split(' '); for (const w of words) { const w2 = w.replace(/^(ال|ب|ل)/, ''); if (ks.some((k) => near(k, w2) || near(k, w))) { cat = c; hit = w; break outer; } } } }
   if (typeof qForce !== 'undefined' && qForce && kind === 'o') { cat = qForce; hit = qForce; }
   const skip = new Set(['صرفت', 'دفعت', 'جبت', 'اشتريت', 'على', 'في', 'ب', 'جنيه', 'ج', 'جنيها', 'لل', 'من', 'ال', 'مصروف', 'مبلغ', ...IN_KW, ...IN_KW2, ...INSRC.flatMap(([k]) => k), ...SAVE_KW].map(nrm));
@@ -673,6 +676,7 @@ function limCard() {
   const rows = budgetRows(THIS); if (!rows.length) return '';
   return `<section><p class="eyebrow">حدودك أنت</p><h2>الصرف حسب كل بند</h2>
   ${rows.map((x) => { const rem = x.lim - x.used; return `<div class="row"><div><b>${esc(x.l)}</b><small>الحد ${fmt(x.lim)}، صرفت ${fmt(x.used)} (${Math.round(x.pct)}٪)</small></div><span class="${rem >= 0 ? 'ok' : 'bad'}">${rem >= 0 ? 'فاضل ' + fmt(rem) : 'عدّيت بـ ' + fmt(-rem)}</span></div>`; }).join('')}
+  <p class="sub" style="font-size:13px">كل مصروف بيتحسب على البند اللي بتختاره وانت بتسجّل، أو اللي التطبيق يفهمه من كلامك. ولو مش واضح بيسألك.</p>
   <p class="sub" style="font-size:13px"><a href="#budget">كل تفاصيل الحدود</a> · <a href="#setup:bg">تعديل الحدود</a></p></section>`;
 }
 function budgetView() {
