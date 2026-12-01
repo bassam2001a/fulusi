@@ -736,8 +736,9 @@ let wst = { del: false, rst: false, undo: false }, wmsg = '';
 const hasData = (d) => d.e.length || d.rc.length || d.gl.length || d.db.length || d.gm.length || d.qk.length || d.inc > 0 || Object.keys(d.bg || {}).length;
 function doRestore(mode, p) {
   const snap = clean(p.d), cur = store, key = rbKey(), had = hasData(cur); let next = snap;
-  if (mode === 'merge') { let nx = snap.nx; const ids = new Set(snap.e.map((x) => x.i + '@' + x.m + '@' + x.a)); const add = []; for (const x of cur.e) { const k = x.i + '@' + x.m + '@' + x.a; if (ids.has(k)) continue; ids.add(k); add.push({ ...x, i: nx++ }); } next = { ...snap, e: [...snap.e, ...add], nx }; }
-  wst.undo = false; wmsg = mode === 'merge' ? 'اترجعت البيانات القديمة وضفنا عليها الحركات الجديدة ✓' : 'اترجعت البيانات القديمة ✓';
+  let mergeConf = 0;
+  if (mode === 'merge') { const sig = (x) => [x.i, x.m, x.d, x.a, x.k, x.c, x.n || '', x.r || '', x.g || '', x.s || ''].join('|'); const seen = new Set(snap.e.map(sig)); const used = new Set(snap.e.map((x) => x.i)); let nx = Math.max(snap.nx, ...snap.e.map((x) => +x.i + 1), ...cur.e.map((x) => +x.i + 1)); const add = []; for (const x of cur.e) { if (seen.has(sig(x))) continue; if (snap.e.some((y) => y.i === x.i && y.m === x.m)) mergeConf++; const id = used.has(x.i) ? nx++ : x.i; used.add(id); add.push({ ...x, i: id }); } next = { ...snap, e: [...snap.e, ...add], nx }; }
+  wst.undo = false; wmsg = mode === 'merge' ? ('اترجعت البيانات القديمة وضفنا عليها الحركات الجديدة ✓' + (mergeConf ? ' · فيه ' + mergeConf + ' حركة رقمها متكرر في النسخة القديمة بس تفاصيلها مختلفة — سيبتهم الاتنين عشان مفيش حذف، راجعهم في السجل.' : '')) : 'اترجعت البيانات القديمة ✓';
   save(next).then((ok) => { if (!ok) return; try { if (had) localStorage.setItem(key, JSON.stringify({ at: Date.now(), n: curName(), d: cur })); else localStorage.removeItem(key); } catch (e) {} });
 }
 const rbKey = () => 'fulusi.rb.' + (user ? user.uid : '') + '.' + aw;
