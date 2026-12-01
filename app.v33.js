@@ -153,7 +153,6 @@ async function pushOff() {
   try { if (t) await setDoc(doc(db, 'push', user.uid), { tokens: arrayRemove(t) }, { merge: true }); localStorage.removeItem('fulusi.pt'); pushMsg = 'اتقفلت على الجهاز ده.'; } catch (e) { pushMsg = 'فشل القفل.'; }
   render();
 }
-const savePush = (patch) => setDoc(doc(db, 'push', user.uid), patch, { merge: true }).catch(() => {});
 
 // ---- gold ----
 const GK = [24, 21, 18];
