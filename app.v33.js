@@ -981,7 +981,7 @@ function settingsView() {
     const t = $('#imp').value.trim(); if (!t) { $('#smsg').textContent = 'الصق النسخة الأول.'; return; }
     if (!confirmImp) { confirmImp = true; render(); const el = $('#imp'); if (el) el.value = t; return; }
     confirmImp = false;
-    try { const p = JSON.parse(t); if (!p || !Array.isArray(p.e) || typeof p.inc !== 'number') throw 0; const c = clean(p); try { localStorage.setItem('fulusi.imp.' + user.uid + '.' + aw, JSON.stringify({ at: Date.now(), n: curName(), d: store })); } catch (e2) { setMsg = 'مقدرتش أحفظ نسخة أمان قبل الاستيراد، فمستوردتش.'; return render(); } setMsg = 'اتستورد ' + c.e.length + ' حركة جوه «' + curName() + '» ✓ (القديم محفوظ كنسخة أمان على الجهاز)'; save(c); }
+    try { const p = JSON.parse(t); if (!p || !Array.isArray(p.e) || typeof p.inc !== 'number') throw 0; const c = clean(p); try { localStorage.setItem(rbKey(), JSON.stringify({ at: Date.now(), n: curName(), d: store })); } catch (e2) { setMsg = 'مقدرتش أحفظ نسخة أمان قبل الاستيراد، فمستوردتش.'; return render(); } setMsg = 'اتستورد ' + c.e.length + ' حركة جوه «' + curName() + '» ✓ (القديم محفوظ كنسخة أمان على الجهاز)'; save(c); }
     catch (e) { setMsg = 'النص ده مش نسخة احتياطية صحيحة.'; render(); }
   };
 }
