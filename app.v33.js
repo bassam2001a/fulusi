@@ -45,7 +45,8 @@ const bOf = (c) => (store && store.bk && store.bk[c]) || (CATS.find((x) => x.v =
 const rowT = (x) => x.k === 'i' ? esc(x.n || 'دخل إضافي') : esc(catLabel(x.c)) + (subOf(x) ? ' › ' + esc(subOf(x).l) : '') + (x.n ? ' · ' + esc(x.n) : '');
 const catLabel = (c) => (CATS.find((x) => x.v === c) || { l: 'دخل إضافي' }).l;
 const mkey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-const now = new Date(); const THIS = mkey(now);
+let now = new Date(); let THIS = mkey(now);
+const refreshClock = () => { const t = new Date(); if (t.getDate() !== now.getDate() || mkey(t) !== THIS) { now = t; THIS = mkey(t); } };
 const mname = (m) => new Date(m + '-01T12:00:00').toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' });
 
 let mainStore = EMPTY(), wl = { n: 'محفظتي', x: [] }, aw = 'main';
@@ -319,6 +320,7 @@ function budgetRows(m) {
 }
 const budgetNote = (c) => { const r = budgetRows(THIS).find((x) => x.c === c); if (!r) return ''; return r.pct >= 100 ? ' · عديت ميزانية ' + r.l + ' (' + fmt(r.used) + ' من ' + fmt(r.lim) + ')' : r.pct >= 80 ? ' · قربت من ميزانية ' + r.l + ' (' + Math.round(r.pct) + '٪)' : ''; };
 function applyRecurring() {
+  refreshClock();
   const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   const add = [];
   for (const r of store.rc) {
@@ -433,7 +435,7 @@ function drawSheet() {
   document.querySelectorAll('[data-chips=sgoal] .chip').forEach((b) => b.onclick = () => { keepSheet(); sh.goal = +b.dataset.v; drawSheet(); });
   const q = $('#sqk'); if (q) q.onclick = () => { keepSheet(); const a = num(sh.amt), n = sh.note.trim().slice(0, 20); if (!a || !n) { $('#smsg2').textContent = 'اكتب المبلغ واسم في الملاحظة الأول.'; return; } const c = sh.cat; sh = null; drawSheet(); toast('اتحفظ زر سريع: ' + n); save({ ...store, qk: [...store.qk, { i: nid(store.qk), l: n, c, a }] }); };
   $('#ssave').onclick = () => {
-    keepSheet(); const a = num(sh.amt); if (!a) { $('#smsg2').textContent = 'اكتب مبلغ أكبر من صفر.'; return; }
+    keepSheet(); refreshClock(); const a = num(sh.amt); if (!a) { $('#smsg2').textContent = 'اكتب مبلغ أكبر من صفر.'; return; }
     let d = now.getDate(), m = THIS; if (sh.yest) { const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1); m = mkey(y); d = y.getDate(); }
     const e = { i: store.nx, m, d, k: sh.kind, c: sh.kind === 'i' ? 'in' : sh.cat, a, n: sh.note.trim().slice(0, 30) };
     if (sh.kind === 'o' && sh.cat !== 'save' && sh.sub && subList(sh.cat).some((b) => b.i === sh.sub)) e.s = sh.sub;
@@ -568,6 +570,7 @@ function quickAdd(raw) {
 }
 function addEntry(p) {
   if (!access().ok) { toast(BLOCKMSG); return; }
+  refreshClock();
   const e = { i: store.nx, m: THIS, d: now.getDate(), k: p.kind, c: p.cat, a: p.amt, n: p.note };
   if (p.kind === 'o' && p.cat === 'save' && store.gl.length) e.g = store.gl[0].i;
   let over = ''; if (p.kind === 'o' && p.cat !== 'save') { const s0 = stats(THIS); if (s0.total > 0) { const dim0 = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), left0 = dim0 - now.getDate() + 1, td = s0.outs.filter((x) => x.d === now.getDate() && x.c !== 'save').reduce((t, x) => t + x.a, 0), al = ((s0.left - reservedNow() + td) / left0) - td; if (p.amt > al) over = ' · ده أكتر من المسموح النهارده (' + fmt(Math.max(0, al)) + ')'; } }
@@ -1031,6 +1034,7 @@ function adminView() {
 }
 
 function render() {
+  refreshClock();
   applyTheme();
   if (!user) { sh = null; drawSheet(); return authView(); }
   if (!loaded) { if (!$('.boot')) app.innerHTML = LOADER(LOADLINES[Math.floor(Math.random() * LOADLINES.length)]); return; }
