@@ -736,7 +736,7 @@ let wst = { del: false, rst: false, undo: false }, wmsg = '';
 const hasData = (d) => d.e.length || d.rc.length || d.gl.length || d.db.length || d.gm.length || d.qk.length || d.inc > 0 || Object.keys(d.bg || {}).length;
 function doRestore(mode, p) {
   const snap = clean(p.d), cur = store, key = rbKey(), had = hasData(cur); let next = snap;
-  if (mode === 'merge') { let nx = snap.nx; const seen = new Set(snap.e.filter((x) => x.r).map((x) => x.r + '@' + x.m)); const add = []; for (const x of cur.e) { const k = x.r ? x.r + '@' + x.m : ''; if (k && seen.has(k)) continue; if (k) seen.add(k); add.push({ ...x, i: nx++ }); } next = { ...snap, e: [...snap.e, ...add], nx }; }
+  if (mode === 'merge') { let nx = snap.nx; const key = (x) => x.r ? x.r + '@' + x.m + '@' + x.a + '@' + x.d + '@' + (x.c || '') + '@' + (x.n || '') : ''; const seen = new Set(snap.e.map(key).filter(Boolean)); const add = []; for (const x of cur.e) { const k = key(x); if (k && seen.has(k)) continue; if (k) seen.add(k); add.push({ ...x, i: nx++ }); } next = { ...snap, e: [...snap.e, ...add], nx }; }
   wst.undo = false; wmsg = mode === 'merge' ? 'اترجعت البيانات القديمة وضفنا عليها الحركات الجديدة ✓' : 'اترجعت البيانات القديمة ✓';
   save(next).then((ok) => { if (!ok) return; try { if (had) localStorage.setItem(key, JSON.stringify({ at: Date.now(), n: curName(), d: cur })); else localStorage.removeItem(key); } catch (e) {} });
 }
