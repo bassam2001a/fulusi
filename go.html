@@ -12,7 +12,7 @@
 <script>
 (function(){
   var allowed={fb:1,insta:1,tiktok:1,whatsapp:1,telegram:1,direct:1};
-  var src=new URLSearchParams(location.search).get('src')||'direct';
+  var m=location.pathname.match(/^\/go\/([^\/]+)/); var src=(m&&decodeURIComponent(m[1]))||new URLSearchParams(location.search).get('src')||'direct';
   if(!allowed[src])src='direct';
   try{localStorage.setItem('fulusi.src',JSON.stringify({s:src,t:Date.now()}))}catch(e){}
   setTimeout(function(){location.replace('/?src='+encodeURIComponent(src))},600);
