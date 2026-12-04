@@ -1,0 +1,22 @@
+name: cleanup
+on:
+  workflow_dispatch:
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: tag baseline and remove old bundles
+        run: |
+          set -e
+          git config user.name "fulusi-cleanup"
+          git config user.email "actions@users.noreply.github.com"
+          git tag -f v0.1.9-clean-baseline
+          git push -f origin refs/tags/v0.1.9-clean-baseline
+          FILES="app.js app.v100.js app.v101.js app.v102.js app.v103.js app.v104.js app.v105.js app.v106.js app.v107.js app.v108.js app.v33.js app.v34.js app.v35.js app.v35dbg.js app.v35idbg.js app.v36.js app.v37.js app.v37b.js app.v38.js app.v38c.js app.v38d.js app.v39.js app.v39b.js app.v39c.js app.v39d.js app.v39e.js app.v39f.js app.v40.js app.v40b.js app.v41.js app.v41b.js app.v42.js app.v43.js app.v44.js app.v45.js app.v45b.js app.v46.js app.v47.js app.v48.js app.v49.js app.v50.js app.v51.js app.v52.js app.v53.js app.v54.js app.v55.js app.v56.js app.v57.js app.v58.js app.v59.js app.v60.js app.v61.js app.v62.js app.v63.js app.v64.js app.v65.js app.v66.js app.v67.js app.v68.js app.v69.js app.v70.js app.v71.js app.v72.js app.v73.js app.v76.js app.v77.js app.v79.js app.v80.js app.v81.js app.v82.js app.v90.js app.v92.js app.v93.js app.v94.js app.v97.js app.v99.js preview.html preview37b.html swtest/index.html swtest/sw.js scripts/push.old.mjs"
+          for f in $FILES; do git rm -q "$f"; done
+          git rm -q .github/workflows/cleanup.yml
+          git commit -m "chore: remove old app bundles, keep app.v110.js (rollback tag v0.1.9-clean-baseline)"
+          git push origin HEAD:main
