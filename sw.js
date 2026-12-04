@@ -15,7 +15,7 @@ self.addEventListener('fetch', (e) => {
     }
     const net = (SIM ? Promise.reject(new TypeError('off')) : fetch(r, { cache: 'no-cache' })).then((res) => { if (res.ok) { const cp = res.clone(); caches.open(C).then((c) => c.put(r, cp)); } return res; });
     net.catch(() => {});
-    e.respondWith(Promise.race([net, new Promise((_, rej) => setTimeout(() => rej(new TypeError('slow')), 4000))]).catch(() => caches.match(r, { ignoreSearch: true })));
+    e.respondWith(caches.match(r, { ignoreSearch: true }).then((m) => m ? Promise.race([net, new Promise((_, rej) => setTimeout(() => rej(new TypeError('slow')), 4000))]).catch(() => m) : net));
   } else if (EXT.includes(u.hostname)) {
     e.respondWith(caches.match(r).then((m) => m || (SIM ? Promise.reject(new TypeError('off')) : fetch(r)).then((res) => { if (res.ok || res.type === 'opaque') { const cp = res.clone(); caches.open(C).then((c) => c.put(r, cp)); } return res; })));
   }
